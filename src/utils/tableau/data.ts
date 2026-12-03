@@ -1,8 +1,14 @@
 import { DataTable, Worksheet } from '@tableau/extensions-api-types';
 
+// The dialog can't read the worksheet itself, so the main window hands it what it needs (e.g. species values).
+let configPayload: () => string = () => 'null';
+export function setConfigPayload(fn: () => string) {
+  configPayload = fn;
+}
+
 export function openConfig(): Object {
   window.tableau.extensions.ui
-    .displayDialogAsync('./config.html', 'null', {
+    .displayDialogAsync('./config.html', configPayload(), {
       height: 600,
       width: 900,
       //@ts-ignore can't seem to import the dailogStyle from the tableau

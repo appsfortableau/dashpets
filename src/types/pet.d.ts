@@ -1,11 +1,18 @@
-import { Ball } from "./ball"
+export type Personality = {
+  speed: number,
+  sleepiness: number,
+  playfulness: number,
+  sociability: number,
+}
 
 export type PetType = {
+  family: string,
   asset: string,
+  label: string,
   canFly: boolean,
-  speed: number,
   aspectRatio: Vec2,
   sprites: Sprites,
+  personality: Personality,
 }
 
 export type Vec2 = {
@@ -13,41 +20,63 @@ export type Vec2 = {
   x: number
 }
 
-export type Sprites = {
-  walk: SpriteList,
-  run: SpriteList,
-  sit: SpriteList,
-  sleep: SpriteList,
-}
-
+export type PetState = 'walk' | 'run' | 'sit' | 'sleep'
+export type Sprites = Record<PetState, SpriteList>
 export type SpriteList = string[]
 
 export type DataPointValue = { value: (boolean | string | number), formattedValue: string }
 export type DataPoint = Record<string, DataPointValue>
 
+// What the pet is currently trying to do. 'idle' = free roaming via the state machine.
+export type Intent = 'idle' | 'chase' | 'fetch' | 'treat' | 'bed' | 'greet' | 'laser' | 'enter' | 'leave'
+
 export type Pet = {
-  name: string,
+  key: string,
+  label: string,
+  tupleId: number,
   dataPoint: DataPoint,
+  typeKey: string,
+  type: PetType,
+  group: string,
+  images: Record<PetState, HTMLImageElement[]>,
+  currentImage: HTMLImageElement,
+
+  // Bottom-centre of the pet ("feet"), not the top-left corner.
   position: Vec2,
+  velocity: Vec2,
   dimensions: Vec2,
-  speed: PetType["speed"],
-  canFly: PetType["canFly"],
+  facing: 1 | -1,
+  wanderAngle: number,
+
+  state: PetState,
+  stateTime: number,
+  stateDuration: number,
+  intent: Intent,
+  goal: Vec2 | null,
   animationFrame: number,
-  state: keyof Sprites,
+  animationTimer: number,
+  bobPhase: number,
+
   hover: boolean,
   selected: boolean,
-  direction: Vec2,
-  images: Record<keyof Sprites, HTMLImageElement[]>,
-  currentImage: HTMLImageElement,
-  animationTimer: number,
-  animationDelay: number,
-  idleTime: number,
-  idleTimeLimit: number,
-  // Tooltip text
+  eggCompletion: number,
+  sizeScalar: number,
+  mood: number,
+
+  // Physics for drag & drop
+  dragged: boolean,
+  airborne: boolean,
+  fallVelocity: Vec2,
+  tilt: number,
+  squash: number,
+  trick: { kind: 'spin' | 'jump', t: number } | null,
+
+  carryingBall: boolean,
+  lastGreet: number,
+  stroke: { lastX: number, dir: number, changes: number, t: number },
+
   tooltip: string,
-  // Timer for showing a new message
   tooltipTimer: number,
   tooltipCooldown: number,
-  eggCompletion: number,
-  chaseBall?: boolean,
+  emote: { text: string, t: number } | null,
 }

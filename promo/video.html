@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>DashPets promo video</title>
+    <link rel="stylesheet" href="/promo/promo.css" />
+  </head>
+  <body>
+    <div class="stage">
+      <div class="brand"><span class="logo">DashPets</span><small>by Infotopics | Apps for Tableau</small></div>
+      <div class="free-pill">Free on Tableau Exchange</div>
+
+      <div class="caption"><div class="title"></div><div class="sub"></div></div>
+
+      <div class="card">
+        <header><i></i><i></i><i></i><span>Sales by Sub-Category</span></header>
+        <iframe title="DashPets"></iframe>
+      </div>
+      <div class="counter"></div>
+
+      <div class="footer-note">Get it free: <b>exchange.tableau.com/products/1067</b></div>
+
+      <div class="cursor"><svg viewBox="0 0 24 24"><path d="M4 2l15 11-6.5 1.2L16 21l-3 1.4-3.4-6.8L4 20z" fill="#fff" stroke="#1f2430" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+
+      <section class="cover intro">
+        <div class="kicker"></div>
+        <h1></h1>
+        <div class="sprites"></div>
+      </section>
+
+      <section class="cover outro hidden">
+        <div class="logo">DashPets</div>
+        <h2></h2>
+        <div class="pill">100% free on Tableau Exchange</div>
+        <div class="url">exchange.tableau.com/products/1067</div>
+        <div class="sprites"></div>
+        <div class="by">by Infotopics | Apps for Tableau</div>
+      </section>
+    </div>
+
+    <script type="module">
+      import { mount, caption, timeline, sleep, spriteRow } from '/promo/kit.js'
+
+      const mapping = { Technology: 'any:dog', Furniture: 'any:cat', 'Office Supplies': 'any:vizzy' }
+      const base = (scene, extra = {}) => ({
+        displaySettings: { petSizePixels: 110 },
+        petAssignment: { assignments: mapping },
+        sceneSettings: scene,
+        ...extra,
+      })
+
+      const counter = document.querySelector('.counter')
+      const day = (n) => { counter.textContent = `Day ${n}`; counter.classList.add('on') }
+
+      const scenes = {
+        fun: {
+          prepare: (s) => s.mock.grow(1.3),
+          kicker: 'DashPets 2.0', title: 'Your dashboard<br>just got a <em>pet</em> 🐾',
+          outro: 'Make your dashboard come alive',
+          settings: base({ theme: 'grass', weather: 'sun' }),
+          steps: (s) => [
+            [0, () => caption('Meet your <em>data pets</em>', 'Every mark on your sheet comes to life')],
+            [1.8, () => caption('Throw a <em>ball</em> 🎾', 'They chase it and bring it back')],
+            [2.0, () => s.throwBall()],
+            [5.4, () => caption('Drop a <em>treat</em> 🦴', 'Double-click anywhere')],
+            [5.6, () => s.doubleClick(s.canvas.width * 0.5, s.canvas.height * 0.45)],
+            [8.2, () => caption('Give them a <em>cuddle</em> ❤️', 'Rub your mouse over a pet')],
+            [8.4, () => s.pet(s.nearest(s.canvas.width * 0.5))],
+            [10.4, () => caption('Teach them <em>tricks</em> ✨', 'Double-click a pet')],
+            [10.6, async () => { const p = s.nearest(s.canvas.width * 0.6); const b = s.bodyOf(p); await s.doubleClick(b.x, b.y) }],
+            [12.4, () => {}],
+          ],
+        },
+        unique: {
+          kicker: 'DashPets 2.0', title: 'Turn your data<br>into an <em>experience</em>',
+          outro: 'Data people actually remember',
+          settings: base({ theme: 'office', showProps: true }, { petAssignment: { assignments: {} } }),
+          steps: (s) => [
+            [0, () => caption('Every mark becomes a <em>pet</em>', 'Size = Sales: a bigger number, a bigger pet')],
+            [2.8, () => caption('Pick an <em>animal</em> per category', 'Technology 🐶 · Furniture 🐱 · Office Supplies 🦖')],
+            [3.2, () => s.settings({ petAssignment: { assignments: mapping } })],
+            [6.4, () => caption('Hit your target and the <em>egg hatches</em> 🐣', 'Eggs are marks that are still below target')],
+            [6.8, () => s.mock.grow(1.3)],
+            [9.6, () => caption('Mood comes straight from <em>your data</em>', 'Top performers bounce, the lowest get a rain cloud 🌧️')],
+            [12.4, () => {}],
+          ],
+        },
+        free: {
+          prepare: (s) => s.mock.grow(1.3),
+          kicker: 'No licence. No catch.', title: '<em>Free.</em><br>For everyone.',
+          outro: 'Free for every Tableau user',
+          settings: base({ theme: 'beach', weather: 'sun' }),
+          steps: (s) => [
+            [0, () => caption('<em>100% free</em> on Tableau Exchange', 'Made by the community, for the community')],
+            [2.8, () => caption('1. Add DashPets to your <em>sheet</em>', 'Works with Tableau 2024.2 and later')],
+            [3.2, () => s.throwBall()],
+            [5.8, () => caption('2. Drop a field on <em>Pets</em>', 'Add Size, Target and Species if you like')],
+            [6.2, () => s.mock.add('Technology', 'Monitors', 160000, 120000)],
+            [8.8, () => caption('3. Watch your dashboard <em>smile</em> 😊', 'Click a pet to filter like any other mark')],
+            [9.2, async () => { const p = s.nearest(s.canvas.width * 0.4); const b = s.bodyOf(p); await s.click(b.x, b.y) }],
+            [12.4, () => {}],
+          ],
+        },
+        advent: {
+          kicker: '🎄 Advent calendar', title: 'One egg hatches<br>every day',
+          outro: 'Hatch your goals before Christmas',
+          intro: '#b3122e',
+          settings: base({ theme: 'winter', weather: 'snow' }),
+          steps: (s) => [
+            [0, () => caption('Every target you hit<br>hatches an <em>egg</em> 🐣', 'Count down to Christmas with your KPIs')],
+            [1.6, () => { day(1); s.mock.hatch('Phones') }],
+            [3.2, () => { day(2); s.mock.hatch('Chairs') }],
+            [4.8, () => { day(3); s.mock.hatch('Paper') }],
+            [6.4, () => { day(4); s.mock.hatch('Accessories') }],
+            [8.0, () => { day(5); s.mock.hatch('Furnishings') }],
+            [9.4, () => caption('Hatch all your goals<br><em>before Christmas</em> 🎄', 'Free on Tableau Exchange')],
+            [9.6, () => { day(6); s.mock.hatch('Art') }],
+            [12.4, () => {}],
+          ],
+        },
+        xmas: {
+          kicker: 'Happy holidays', title: 'Merry Christmas<br>from the DashPets',
+          outro: 'Merry Christmas! 🎄',
+          intro: '#b3122e',
+          settings: base({ theme: 'winter', weather: 'snow' }),
+          steps: (s) => [
+            [0, () => s.mock.grow(1.3)],
+            [0, () => caption('<em>Merry Christmas</em> 🎄', 'From all of us at Infotopics | Apps for Tableau')],
+            [2.6, () => caption('Treats for <em>everyone</em> 🎁', 'Thanks for a year full of data')],
+            [2.8, () => s.doubleClick(s.canvas.width * 0.25, s.canvas.height * 0.4)],
+            [3.6, () => s.doubleClick(s.canvas.width * 0.55, s.canvas.height * 0.35)],
+            [6.6, () => caption('Thank you for a <em>wonderful</em> year ❤️', 'From the whole DashPets family')],
+            [6.8, () => s.pet(s.nearest(s.canvas.width * 0.45))],
+            [9.4, () => caption('See you in <em>2027</em> 🐾', 'Make your dashboards come alive')],
+            [9.6, () => s.throwBall()],
+            [12.4, () => {}],
+          ],
+        },
+      }
+
+      const scene = scenes[new URLSearchParams(location.search).get('scene') ?? 'fun']
+      const intro = document.querySelector('.intro')
+      const outro = document.querySelector('.outro')
+      intro.querySelector('.kicker').textContent = scene.kicker
+      intro.querySelector('h1').innerHTML = scene.title
+      if (scene.intro) intro.style.background = scene.intro
+      outro.querySelector('h2').innerHTML = scene.outro
+      spriteRow(intro.querySelector('.sprites'))
+      spriteRow(outro.querySelector('.sprites'), ['cat_orange', 'dog_beige', 'vizzy', 'cat', 'dog'])
+
+      const stage = await mount(document.querySelector('iframe'), scene.settings)
+      scene.prepare?.(stage)
+      window.__ready = true
+
+      // The recorder calls __start() once it is capturing; opening the page directly just plays.
+      let started = false
+      window.__start = async () => {
+        if (started) return
+        started = true
+        await sleep(2.4)
+        intro.classList.add('gone')
+        stage.showCursor()
+        await timeline(scene.steps(stage))
+        stage.showCursor(false)
+        outro.classList.remove('hidden')
+        await sleep(4)
+        window.__done = true
+      }
+      if (!navigator.webdriver) window.__start()
+    </script>
+  </body>
+</html>

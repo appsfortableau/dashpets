@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>DashPets carousel</title>
+    <link rel="stylesheet" href="/promo/promo.css" />
+    <style>
+      .stage.tall .caption { top: 140px; height: 260px; }
+      .stage.tall .caption .title { font-size: 68px; }
+      .stage.tall .card { top: 430px; }
+      .stage.tall .card iframe { height: 620px; }
+      .chips { position: absolute; left: 60px; right: 60px; top: 1160px; display: flex; flex-wrap: wrap; gap: 14px; }
+      .chips span { padding: 14px 22px; background: #fff; border: 1px solid #e5e7eb; border-radius: 999px; font-size: 24px; font-weight: 600; box-shadow: 0 2px 6px rgba(31,36,48,.05); }
+      .page { position: absolute; bottom: 50px; left: 60px; font-size: 22px; color: var(--muted); font-weight: 600; }
+      .swipe { position: absolute; bottom: 44px; right: 60px; font-size: 26px; font-weight: 800; color: var(--pink); }
+      .grid { position: absolute; left: 40px; right: 40px; top: 430px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+      .grid figure { margin: 0; background: #fff; border-radius: 16px; padding: 10px; box-shadow: 0 12px 30px rgba(31,36,48,.1); }
+      .grid iframe { display: block; width: 480px; height: 190px; border: 0; border-radius: 10px; }
+      .grid figcaption { padding: 8px 4px 2px; font-size: 22px; font-weight: 700; }
+      .hero { background: #111318; color: #fff; }
+      .hero .caption .title { color: #fff; }
+      .hero .caption .sub, .hero .brand small, .hero .page { color: #9ca3af; }
+      .hero .chips span { background: #1d2028; border-color: #2c303a; color: #fff; box-shadow: none; }
+      .hero .card { box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+      .cta { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+      .cta .logo { font-size: 130px; }
+      .cta h2 { margin: 30px 0 0; font-size: 60px; font-weight: 800; letter-spacing: -0.02em; }
+      .cta .pill { margin-top: 36px; padding: 18px 40px; border-radius: 999px; background: var(--pink); color: #fff; font-size: 38px; font-weight: 800; }
+      .cta .url { margin-top: 24px; font-size: 32px; font-weight: 600; }
+      .cta ul { margin: 44px 0 0; padding: 0; list-style: none; font-size: 28px; color: var(--muted); line-height: 1.7; }
+      .cta .sprites img { height: 110px; }
+    </style>
+  </head>
+  <body>
+    <div class="stage tall" id="slide"></div>
+    <script type="module">
+      import { mount, sleep, spriteRow } from '/promo/kit.js'
+
+      const TOTAL = 7
+      const mapping = { Technology: 'any:dog', Furniture: 'any:cat', 'Office Supplies': 'any:vizzy' }
+      const settings = (scene, extra = {}) => ({ displaySettings: { petSizePixels: 110 }, petAssignment: { assignments: mapping }, sceneSettings: scene, ...extra })
+      const n = Number(new URLSearchParams(location.search).get('slide') ?? 1)
+      const slide = document.getElementById('slide')
+
+      const chrome = (inner, { hero = false } = {}) => {
+        if (hero) slide.classList.add('hero')
+        slide.innerHTML = `
+          <div class="brand"><span class="logo">DashPets</span><small>by Infotopics | Apps for Tableau</small></div>
+          <div class="free-pill">Free on Tableau Exchange</div>
+          ${inner}
+          <div class="page">${n} / ${TOTAL}</div>
+          ${n < TOTAL ? '<div class="swipe">Swipe →</div>' : ''}`
+      }
+      const caption = (title, sub) => `<div class="caption"><div class="title">${title}</div><div class="sub">${sub}</div></div>`
+      const card = (title, cls = '') => `<div class="card ${cls}"><header><i></i><i></i><i></i><span>${title}</span></header><iframe title="DashPets"></iframe></div>`
+      const chips = (list) => `<div class="chips">${list.map(c => `<span>${c}</span>`).join('')}</div>`
+
+      async function live(sceneSettings, prepare) {
+        const stage = await mount(slide.querySelector('.card iframe'), sceneSettings)
+        await prepare?.(stage)
+        return stage
+      }
+
+      const slides = {
+        1: async () => {
+          chrome(caption('Your data,<br>but <em>alive</em> 🐾', 'DashPets 2.0 is here: a big update to the free Tableau extension that turns your marks into pets.')
+            + card('Sales by Sub-Category') + chips(['New: animal per category', 'Moods from data', 'Play & treats', '7 worlds']), { hero: true })
+          await live(settings({ theme: 'grass', weather: 'sun' }), async (s) => { s.mock.grow(1.3); await sleep(4) })
+        },
+        2: async () => {
+          chrome(caption('Pick an <em>animal</em><br>for every category', 'Drop a field on the new Species slot and choose: Technology are dogs, Furniture are cats.')
+            + card('DashPets settings', 'dialog') + chips(['Dogs', 'Cats', 'Vizzy', 'Guinea pig', 'Rat', 'Shark']))
+          localStorage.setItem('dashpets-mock-payload', JSON.stringify({ speciesField: 'Category', speciesMembers: ['Furniture', 'Office Supplies', 'Technology'] }))
+          localStorage.setItem('dashpets-mock-settings', JSON.stringify({ settings: JSON.stringify(settings({})) }))
+          const frame = slide.querySelector('iframe')
+          frame.src = '/config.html?mock'
+          await new Promise(r => frame.addEventListener('load', r, { once: true }))
+          await sleep(1.5)
+        },
+        3: async () => {
+          chrome(caption('They actually feel <em>alive</em>', 'Pets walk in packs, greet each other, nap, talk about their numbers, and get a rain cloud when results drop.')
+            + card('Sales by Sub-Category') + chips(['Moods from data', 'Packs', 'Greetings', 'Speech bubbles', 'Naps']))
+          await live(settings({ theme: 'office', showProps: true }), async (s) => {
+            s.mock.grow(1.3); await sleep(5)
+            const p = s.nearest(s.canvas.width * 0.5); await s.pet(p); await sleep(0.5)
+          })
+        },
+        4: async () => {
+          chrome(caption('Play with <em>your data</em> 🎾', 'Throw a ball, drop a treat, pick a pet up, or rub it for hearts. Clicking a pet still selects its mark.')
+            + card('Sales by Sub-Category') + chips(['Fetch', 'Treats', 'Tricks', 'Cuddles', 'Click to filter']))
+          await live(settings({ theme: 'beach', weather: 'sun' }), async (s) => {
+            s.mock.grow(1.3); await sleep(3)
+            await s.throwBall(); await sleep(0.9)
+          })
+        },
+        5: async () => {
+          chrome(caption('Hit the target,<br>hatch the <em>egg</em> 🐣', 'Add a Target measure: marks below target are eggs that crack open as you get closer.')
+            + card('Sales vs Target') + chips(['Target tracking', 'Hatching', 'Confetti 🎉']))
+          await live(settings({ theme: 'grass', weather: 'auto', showProps: true }), async (s) => {
+            await sleep(3); s.mock.hatch('Chairs'); s.mock.hatch('Phones'); await sleep(0.35)
+          })
+        },
+        6: async () => {
+          const worlds = [['grass', 'Meadow', 'sun'], ['office', 'Office', 'none'], ['beach', 'Beach', 'sun'], ['space', 'Space', 'none'], ['aquarium', 'Aquarium', 'none'], ['winter', 'Winter wonderland', 'snow']]
+          chrome(caption('Seven worlds,<br>one <em>dashboard</em>', 'Plus weather, day and night, and a food bowl that fills up to your target.')
+            + `<div class="grid">${worlds.map(([, label]) => `<figure><iframe></iframe><figcaption>${label}</figcaption></figure>`).join('')}</div>`)
+          const frames = slide.querySelectorAll('.grid iframe')
+          await Promise.all(worlds.map(([theme, , weather], i) => mount(frames[i], { ...settings({ theme, weather }), displaySettings: { petSizePixels: 70 } }).then(s => s.mock.grow(1.3))))
+          await sleep(4)
+        },
+        7: async () => {
+          slide.classList.add('cta')
+          slide.innerHTML = `
+            <div class="logo">DashPets</div>
+            <h2>Make your dashboard come alive</h2>
+            <div class="pill">100% free on Tableau Exchange</div>
+            <div class="url">exchange.tableau.com/products/1067</div>
+            <ul><li>Made by the community, for the community</li><li>Works with Tableau 2024.2 and later</li></ul>
+            <div class="sprites"></div>
+            <div class="page">${n} / ${TOTAL}</div>`
+          spriteRow(slide.querySelector('.sprites'), ['dog', 'cat_orange', 'vizzy', 'dog_beige', 'cat_grey'])
+          await sleep(0.5)
+        },
+      }
+
+      await slides[n]()
+      window.__shoot = true
+    </script>
+  </body>
+</html>

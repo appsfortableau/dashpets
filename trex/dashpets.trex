@@ -29,6 +29,19 @@
       <encoding-icon token="letter-d" />
       <tooltip>Dimension Columns can be added here</tooltip>
     </encoding>
+    <encoding id="species">
+      <display-name>Species</display-name>
+      <data-spec>
+        <data-type>string</data-type>
+        <data-type>boolean</data-type>
+      </data-spec>
+      <role-spec>
+        <role-type>discrete-dimension</role-type>
+      </role-spec>
+      <fields max-count="1" />
+      <encoding-icon token="letter-a" />
+      <tooltip>Each value of this field gets its own animal. Pick which one in the settings.</tooltip>
+    </encoding>
     <encoding id="size">
       <display-name>Size</display-name>
       <data-spec>

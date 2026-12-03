@@ -3,42 +3,201 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>DashPets Configuration</title>
+    <title>DashPets Settings</title>
   </head>
   <body>
-    <h1>Settings</h1>
     <div class="settings">
-      <label
-        >Enable Tooltips<input type="checkbox" id="enableTooltips" />
-        <p class="status"></p
-      ></label>
-      <label
-        >Enable Y axis for pets<input type="checkbox" id="enableYAxis" />
-        <p class="status"></p
-      ></label>
-      <label
-        >Enable random size<input type="checkbox" id="enableRandomSize" />
-        <p class="status"></p
-      ></label>
-      <label>Pet size<input type="number" id="petSizePixels" />px</label>
-      <label>Minimum pet scalar<input type="number" id="minSizePercent" />%</label>
-      <label>Maximum pet scalar<input type="number" min="1" max="500" value="100" id="maxSizePercent" />%</label>
-      <label
-        >Enable throwable ball<input type="checkbox" id="enableBall" />
-        <p class="status"></p
-      ></label>
-      <label>Ball size<input type="number" id="ballSize" />px</label>
-      <label for="backgroundColor">
-        Background Color:
-        <input type="color" id="backgroundColor" />
-      </label>
-      <label for="ballColor">
-        Ball Color:
-        <input type="color" id="ballColor" />
-      </label>
-      <div class="footer">
-        <button id="saveButton">Save & Close</button>
-      </div>
+      <header class="header">
+        <img class="logo" src="/assets/dog/sit1.png" alt="" />
+        <div>
+          <h1>DashPets settings</h1>
+          <p>Changes show up on your pets right away. Cancel puts everything back.</p>
+        </div>
+      </header>
+
+      <nav class="tabs" role="tablist">
+        <button type="button" role="tab" data-tab="pets" aria-selected="true">Pets</button>
+        <button type="button" role="tab" data-tab="behavior">Behavior</button>
+        <button type="button" role="tab" data-tab="scene">Scene</button>
+        <button type="button" role="tab" data-tab="ball">Play</button>
+        <button type="button" role="tab" data-tab="messages">Messages</button>
+      </nav>
+
+      <main class="panels">
+        <section class="panel" data-panel="pets">
+          <h2>Animal per value</h2>
+          <div id="speciesMapping"></div>
+
+          <h2>Size</h2>
+          <div class="card">
+            <label class="row">
+              <span class="text"><b>Base size</b><small>Width of an average pet, in pixels.</small></span>
+              <span class="unit"><input type="number" id="petSizePixels" min="10" max="400" />px</span>
+            </label>
+            <label class="row">
+              <span class="text"><b>Smallest pet</b><small>Size of the lowest value, as a % of the base size.</small></span>
+              <span class="unit"><input type="number" id="minSizePercent" min="1" max="500" />%</span>
+            </label>
+            <label class="row">
+              <span class="text"><b>Largest pet</b><small>Size of the highest value, as a % of the base size.</small></span>
+              <span class="unit"><input type="number" id="maxSizePercent" min="1" max="500" />%</span>
+            </label>
+            <label class="row">
+              <span class="text"><b>Random sizes</b><small>Ignore the Size measure and give every pet a random size.</small></span>
+              <input type="checkbox" class="switch" id="enableRandomSize" />
+            </label>
+            <label class="row">
+              <span class="text"><b>Always show names</b><small>Otherwise names show when you hover a pet.</small></span>
+              <input type="checkbox" class="switch" id="showNames" />
+            </label>
+          </div>
+        </section>
+
+        <section class="panel" data-panel="behavior" hidden>
+          <h2>Quick start</h2>
+          <div class="presets">
+            <button type="button" class="preset" data-preset="calm"><span>🏢</span><b>Calm office</b><small>Slow pets, office floor, a bed</small></button>
+            <button type="button" class="preset" data-preset="zoomies"><span>⚡</span><b>Zoomies</b><small>Full energy in a sunny meadow</small></button>
+            <button type="button" class="preset" data-preset="aquarium"><span>🐠</span><b>Aquarium</b><small>Underwater, swimming freely</small></button>
+            <button type="button" class="preset" data-preset="space"><span>🪐</span><b>Space nap</b><small>Sleepy pets on the moon</small></button>
+          </div>
+
+          <h2>How they act</h2>
+          <div class="card">
+            <label class="row">
+              <span class="text"><b>Energy</b><small>How fast and playful the pets are.</small></span>
+              <select id="energy">
+                <option value="0.5">Calm</option>
+                <option value="1">Normal</option>
+                <option value="1.5">Lively</option>
+                <option value="2">Zoomies</option>
+              </select>
+            </label>
+            <label class="row">
+              <span class="text"><b>Mood from data</b><small>High values are bouncy. The lowest few get a rain cloud.</small></span>
+              <input type="checkbox" class="switch" id="enableMood" />
+            </label>
+            <label class="row">
+              <span class="text"><b>Stay in packs</b><small>Pets with the same Species value stay near each other.</small></span>
+              <input type="checkbox" class="switch" id="enablePacks" />
+            </label>
+            <label class="row">
+              <span class="text"><b>Greet each other</b><small>Pets stop to say hello when they meet.</small></span>
+              <input type="checkbox" class="switch" id="enableGreetings" />
+            </label>
+            <label class="row">
+              <span class="text"><b>Speech bubbles</b><small>Pets share their values and the odd thought.</small></span>
+              <input type="checkbox" class="switch" id="enableTooltips" />
+            </label>
+            <label class="row">
+              <span class="text"><b>Roam the whole area</b><small>Walk anywhere instead of along the floor.</small></span>
+              <input type="checkbox" class="switch" id="enableYAxis" />
+            </label>
+            <label class="row">
+              <span class="text"><b>Sounds</b><small>Small blips when you play with the pets.</small></span>
+              <input type="checkbox" class="switch" id="enableSound" />
+            </label>
+            <label class="row">
+              <span class="text"><b>Reduce motion</b><small>Slower pets, no weather or confetti.</small></span>
+              <input type="checkbox" class="switch" id="reduceMotion" />
+            </label>
+          </div>
+        </section>
+
+        <section class="panel" data-panel="scene" hidden>
+          <h2>Background</h2>
+          <div class="card">
+            <label class="row">
+              <span class="text"><b>Theme</b><small>The world your pets live in.</small></span>
+              <select id="theme">
+                <option value="plain">Plain colour</option>
+                <option value="grass">Meadow</option>
+                <option value="office">Office</option>
+                <option value="beach">Beach</option>
+                <option value="space">Space</option>
+                <option value="aquarium">Aquarium</option>
+                <option value="winter">Winter wonderland</option>
+              </select>
+            </label>
+            <label class="row">
+              <span class="text"><b>Background colour</b><small>Used by the Plain colour theme.</small></span>
+              <input type="color" id="backgroundColor" />
+            </label>
+          </div>
+
+          <h2>Extras</h2>
+          <div class="card">
+            <label class="row">
+              <span class="text"><b>Weather</b><small>From target: sun at or above target, rain below 80%.</small></span>
+              <select id="weather">
+                <option value="none">None</option>
+                <option value="auto">From target</option>
+                <option value="sun">Sun</option>
+                <option value="rain">Rain</option>
+                <option value="snow">Snow</option>
+              </select>
+            </label>
+            <label class="row">
+              <span class="text"><b>Day and night</b><small>Darker and sleepier between 21:00 and 07:00.</small></span>
+              <input type="checkbox" class="switch" id="dayNight" />
+            </label>
+            <label class="row">
+              <span class="text"><b>Food bowl and bed</b><small>The bowl fills up to your target. Sleepy pets go to bed.</small></span>
+              <input type="checkbox" class="switch" id="showProps" />
+            </label>
+          </div>
+        </section>
+
+        <section class="panel" data-panel="ball" hidden>
+          <h2>Ball</h2>
+          <div class="card">
+            <label class="row">
+              <span class="text"><b>Throwable ball</b><small>Drag on an empty spot and let go to throw.</small></span>
+              <input type="checkbox" class="switch" id="enableBall" />
+            </label>
+            <label class="row">
+              <span class="text"><b>Ball size</b></span>
+              <span class="unit"><input type="number" id="ballSize" min="5" max="200" />px</span>
+            </label>
+            <label class="row">
+              <span class="text"><b>Ball colour</b></span>
+              <input type="color" id="ballColor" />
+            </label>
+            <label class="row">
+              <span class="text"><b>Laser pointer</b><small>Cats chase your mouse cursor.</small></span>
+              <input type="checkbox" class="switch" id="laserMode" />
+            </label>
+          </div>
+
+          <h2>Things to try</h2>
+          <ul class="tips">
+            <li><b>Click</b> a pet to select its mark</li>
+            <li><b>Double-click</b> a pet for a trick</li>
+            <li><b>Double-click</b> an empty spot to drop a treat</li>
+            <li><b>Drag</b> a pet to pick it up</li>
+            <li><b>Rub</b> the cursor over a pet to pet it</li>
+          </ul>
+        </section>
+
+        <section class="panel" data-panel="messages" hidden>
+          <h2>Speech bubbles</h2>
+          <div class="card">
+            <label class="row">
+              <span class="text"><b>Built-in messages</b><small>Fun lines like "Can we play fetch? 🎾"</small></span>
+              <input type="checkbox" class="switch" id="useDefaultMessages" />
+            </label>
+          </div>
+
+          <h2>Your own messages</h2>
+          <textarea id="customMessages" rows="7" placeholder="One message per line, for example:&#10;{name} hit {percent} of target!&#10;My {measure} is {value} 🚀"></textarea>
+          <p class="hint">You can use <code>{name}</code> <code>{measure}</code> <code>{value}</code> <code>{target}</code> <code>{percent}</code></p>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <button id="cancelButton" type="button" class="secondary">Cancel</button>
+        <button id="saveButton" type="button" class="primary">Save</button>
+      </footer>
     </div>
     <script type="module" src="/src/config.tsx"></script>
   </body>
