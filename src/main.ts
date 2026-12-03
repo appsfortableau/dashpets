@@ -50,7 +50,6 @@ tableau.extensions.initializeAsync({ configure: openConfig }).then(() => {
 
   // ---------------------------------------------------------------- Tableau → pets
 
-  let ignoreUpdate = false;
   let speciesField = '';
   let speciesMembers: string[] = [];
   setConfigPayload(() => JSON.stringify({ speciesField, speciesMembers }));
@@ -64,11 +63,6 @@ tableau.extensions.initializeAsync({ configure: openConfig }).then(() => {
   });
 
   async function _updateDataAndRender() {
-    if (ignoreUpdate) {
-      ignoreUpdate = false;
-      return;
-    }
-
     const settings = getStoredTableauSettings();
     world.settings = settings;
 
@@ -99,8 +93,10 @@ tableau.extensions.initializeAsync({ configure: openConfig }).then(() => {
     speciesMembers = [...new Set(points.map(p => speciesField ? p[speciesField]?.formattedValue ?? '' : ''))].filter(Boolean).sort();
 
     // In authoring the current values become the starting point for the egg progress.
+    // Merge, never replace: a filter hides pets, and dropping their start values would
+    // save on every filter change, and that save refreshes the sheet again (reload loop).
     if (isAuthoring) {
-      const startValues: Record<string, number> = {};
+      const startValues: Record<string, number> = { ...settings.dataPointStore.measureStartValue };
       points.forEach(p => {
         const v = numberOf(p, sizeMeasure);
         if (v) startValues[nameOf(p)] = v;
@@ -186,7 +182,6 @@ tableau.extensions.initializeAsync({ configure: openConfig }).then(() => {
   const storeDebounceIgnore = debounce((settings: { dataPointStore: { measureStartValue: Record<string, number> } }) => {
     const latest = getStoredTableauSettings();
     latest.dataPointStore.measureStartValue = settings.dataPointStore.measureStartValue;
-    ignoreUpdate = true;
     storeSettingsInTableau(latest);
   }, 1000);
 
