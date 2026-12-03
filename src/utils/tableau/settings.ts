@@ -33,10 +33,19 @@ function ensureFullPetSettings(potentialSettings: Partial<PetsSettings> | undefi
   }
 
   Object.entries(defaultSettings).forEach(([key, value]) => {
-    potentialSettings[key as keyof PetsSettings] = {
+    const group: Record<string, unknown> = {
       ...value,
       ...potentialSettings[key as keyof PetsSettings]
     }
+    // Older configs stored numbers as strings; coerce back to the default's type.
+    Object.entries(value).forEach(([setting, defaultValue]) => {
+      if (typeof defaultValue === "number" && typeof group[setting] !== "number") {
+        const n = Number(group[setting])
+        group[setting] = Number.isFinite(n) ? n : defaultValue
+      }
+    })
+    // @ts-expect-error | group is a full copy of the defaults with overrides
+    potentialSettings[key as keyof PetsSettings] = group
   })
 
   return potentialSettings as PetsSettings;
