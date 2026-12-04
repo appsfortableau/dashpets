@@ -1,0 +1,1 @@
+{"name":"dashpets-community","private":true,"scripts":{"dev":"wrangler dev","deploy":"wrangler deploy"},"devDependencies":{"@cloudflare/workers-types":"^5.20261202.1","wrangler":"^4.171.0"}}

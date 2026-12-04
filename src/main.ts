@@ -11,6 +11,7 @@ import { Egg, petTypes, resolvePetType } from '@/petTypes';
 import { clamp, isNumber } from '@/utils/primitives';
 import { fallbackNoInTableau } from './utils/shared';
 import { world, freeRoam, groundY, hitTest, dist, rand } from './game/state';
+import { count, syncCommunity } from './community';
 import { updatePets, updateBall, updateTreats, onBallThrown, dropTreat, doTrick, petPetted, setState, goIdle, emote, isEgg } from './game/pets';
 import { drawFrame, spawnWeather } from './game/draw';
 import { spawn, updateParticles, play } from './game/effects';
@@ -175,6 +176,7 @@ tableau.extensions.initializeAsync({ configure: openConfig }).then(() => {
       nextPets.push(pet);
     }
     world.pets = nextPets;
+    syncCommunity();
   }
 
   // Only write the egg start values, on top of whatever is stored by then:
@@ -234,6 +236,7 @@ tableau.extensions.initializeAsync({ configure: openConfig }).then(() => {
   function hatch(pet: Pet) {
     spawn('confetti', pet.position.x, pet.position.y - pet.dimensions.y, 30);
     play('hatch');
+    count('hatch');
     emote(pet, '🐣');
     pet.squash = 1;
     goIdle(pet, 'sit', 2.5);

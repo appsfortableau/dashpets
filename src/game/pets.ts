@@ -1,6 +1,7 @@
 import defaultMessages from '@/petMessages.json' with { type: 'json' };
 import { Pet, PetState, Vec2 } from '@/types/pet';
 import { removeAgg } from '@/utils/tableau/fieldName';
+import { count } from '@/community'
 import { BALL, world, freeRoam, groundY, isNight, dist, rand, reduceMotion } from './state';
 import { spawn, play } from './effects';
 
@@ -63,6 +64,7 @@ function pickBehaviour(pet: Pet) {
 }
 
 export function petPetted(pet: Pet) {
+  count('pet')
   spawn('heart', pet.position.x, pet.position.y - pet.dimensions.y, 6)
   emote(pet, '❤️')
   play('love')
@@ -70,6 +72,7 @@ export function petPetted(pet: Pet) {
 }
 
 export function doTrick(pet: Pet) {
+  count('trick')
   if (isEgg(pet)) {
     pet.trick = { kind: 'spin', t: 0 }
     return
@@ -366,6 +369,7 @@ function nearest<T extends Vec2>(pet: Pet, list: T[]): T | undefined {
 // ---------------------------------------------------------------- ball & treats
 
 export function onBallThrown() {
+  count('ball')
   world.pets.forEach(p => { if (p.intent === 'chase' || p.intent === 'fetch') goIdle(p, 'sit', 1) })
   world.pets.forEach(p => (p.carryingBall = false))
   const ball = world.ball!
@@ -419,6 +423,7 @@ export function updateBall(dt: number) {
 }
 
 export function dropTreat(at: Vec2) {
+  count('treat')
   world.treats.push({ x: at.x, y: at.y, vy: 0, landed: freeRoam() })
   const eaters = world.pets
     .filter(p => canAct(p) && p.intent !== 'chase' && p.intent !== 'fetch')
