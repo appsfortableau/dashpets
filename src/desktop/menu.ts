@@ -3,7 +3,22 @@ import { SCENE_LABELS, families, petTypes } from '@/petTypes';
 import { scenarios } from './scenarios';
 import { tracks } from './music';
 
+export type CompanionMenu = {
+  status: string,
+  sleeping: boolean,
+  sick: boolean,
+  messes: number,
+  feed: () => void,
+  play: () => void,
+  clean: () => void,
+  medicine: () => void,
+  toggleSleep: () => void,
+}
+
 export type MenuActions = {
+  companion?: CompanionMenu,
+  companionMode: boolean,
+  toggleCompanionMode: () => void,
   chat?: { label: string, enabled: boolean, run: () => void },
   treat: () => void,
   ball: () => void,
@@ -62,8 +77,20 @@ export async function buildMenu(a: MenuActions): Promise<Menu> {
     ],
   });
 
+  const c = a.companion;
+  const care = c ? [
+    await MenuItem.new({ text: c.status, enabled: false }),
+    await MenuItem.new({ text: '🍖 Feed', action: c.feed }),
+    await MenuItem.new({ text: '🎾 Play', action: c.play }),
+    await MenuItem.new({ text: c.messes > 0 ? `🧼 Clean up (${c.messes})` : '🧼 Clean up', action: c.clean }),
+    ...(c.sick ? [await MenuItem.new({ text: '💊 Medicine', action: c.medicine })] : []),
+    await MenuItem.new({ text: c.sleeping ? '☀️ Wake up' : '💤 Sleep', action: c.toggleSleep }),
+    await separator(),
+  ] : [];
+
   return Menu.new({
     items: [
+      ...care,
       add,
       ...(a.remove ? [await MenuItem.new({ text: `Remove ${a.remove.label}`, action: a.remove.run })] : []),
       ...(a.play ? [await MenuItem.new({ text: `🎮 Play as ${a.play.label}`, action: a.play.run })] : []),
@@ -76,6 +103,7 @@ export async function buildMenu(a: MenuActions): Promise<Menu> {
       await CheckMenuItem.new({ text: 'Follow cursor', checked: a.following, action: a.toggleFollow }),
       musicMenu,
       await CheckMenuItem.new({ text: 'Discode mode ⚡', checked: a.monster, action: a.toggleMonster }),
+      await CheckMenuItem.new({ text: '🐣 Companion mode', checked: a.companionMode, action: a.toggleCompanionMode }),
       await CheckMenuItem.new({ text: 'Paused', checked: a.paused, action: a.togglePause }),
       await separator(),
       await MenuItem.new({ text: 'Settings…', action: a.openSettings }),

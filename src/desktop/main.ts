@@ -8,13 +8,16 @@ import { defaultWindowIcon } from '@tauri-apps/api/app';
 import { TrayIcon } from '@tauri-apps/api/tray';
 import { Window, getCurrentWindow } from '@tauri-apps/api/window';
 import { Egg, families, petTypes } from '@/petTypes';
-import { PetState, Pet, Vec2 } from '@/types/pet';
+import { PetState, PetType, Pet, Vec2 } from '@/types/pet';
 import { world, hitTest, groundY, freeRoam, rand, dist } from '@/game/state';
-import { updatePets, updateBall, updateTreats, onBallThrown, dropTreat, goIdle, emote, doTrick, takeControl, releaseControl } from '@/game/pets';
+import { updatePets, updateBall, updateTreats, onBallThrown, dropTreat, goIdle, setState, emote, doTrick, takeControl, releaseControl } from '@/game/pets';
 import { detectStroke, releaseVelocity, PointerSample } from '@/game/input';
 import { drawFrame } from '@/game/draw';
 import { spawn, updateParticles, play } from '@/game/effects';
-import { buildMenu } from './menu';
+import { buildMenu, CompanionMenu } from './menu';
+import * as pal from './companion';
+import { Companion, HATCH_SECONDS, catchUp, loadCompanion, messes, moodOf, needMessage, newCompanion, saveCompanion, stageOf, stageScale, tick } from './companion';
+import { drawCompanionExtras } from './companion-hud';
 import { CHAT_STATE_EVENT, CHAT_TARGET_EVENT, ChatState, DesktopSettings, SETTINGS_EVENT, SETTINGS_PATCH_EVENT, SETTINGS_REQUEST_EVENT, loadSettings, saveSettings } from './settings';
 import { drawDecor } from './decor';
 import { drawDisco } from './disco';
@@ -47,11 +50,18 @@ function loadImage(asset: string, src: string) {
 }
 
 let petCounter = 0;
-function createPet(typeKey: string): Pet {
-  const type = petTypes[typeKey] ?? Egg;
-  const images = Object.fromEntries(
+let companion: Companion | null = null; // the Tamagotchi's needs, when companion mode is on
+let companionPet: Pet | null = null;
+let companionReady = false; // set once startup is done
+
+function loadSprites(type: PetType) {
+  return Object.fromEntries(
     Object.entries(type.sprites).map(([state, list]) => [state, list.map(src => loadImage(type.asset, src))])
   ) as Record<PetState, HTMLImageElement[]>;
+}
+function createPet(typeKey: string): Pet {
+  const type = petTypes[typeKey] ?? Egg;
+  const images = loadSprites(type);
   const pet = {
     key: `${typeKey}#${++petCounter}`, label: type.label, tupleId: 0, dataPoint: {}, group: '',
     typeKey, type, images, currentImage: images.walk[0],
@@ -72,12 +82,12 @@ function createPet(typeKey: string): Pet {
 }
 
 function sizePet(pet: Pet) {
-  const size = settings.petSize;
+  const size = settings.petSize * (pet === companionPet && companion ? stageScale(companion) : 1); // the companion grows up
   pet.dimensions = { x: size * pet.type.aspectRatio.x, y: size * pet.type.aspectRatio.y };
 }
 
 function saveRoster() {
-  updateSettings({ roster: world.pets.map(p => p.typeKey) });
+  updateSettings({ roster: world.pets.filter(p => p !== companionPet).map(p => p.typeKey) });
 }
 
 function addPet(family: string) {
@@ -91,12 +101,12 @@ function addPet(family: string) {
 function applyScenario(id: string) {
   const scenario = scenarios.find(s => s.id === id);
   if (!scenario) return;
-  const typeKeys = scenario.pets(world.pets.map(p => p.typeKey)).map(resolveTypeKey);
+  const typeKeys = scenario.pets(world.pets.filter(p => p !== companionPet).map(p => p.typeKey)).map(resolveTypeKey);
   for (const pet of world.pets) spawn('dust', pet.position.x, pet.position.y - pet.dimensions.y / 2, 8);
   dragging = null;
   stopPlay();
   world.settings.sceneSettings.theme = scenario.theme;
-  world.pets = typeKeys.map(createPet);
+  world.pets = [...typeKeys.map(createPet), ...(companionPet && world.pets.includes(companionPet) ? [companionPet] : [])]; // the companion stays
   for (const pet of world.pets) spawn('dust', pet.position.x, pet.position.y - pet.dimensions.y / 2, 8);
   updateSettings({ roster: typeKeys, scene: scenario.theme });
 }
@@ -131,6 +141,7 @@ function applySettings() {
   world.settings.displaySettings.enableTooltips = settings.tooltips;
   world.settings.displaySettings.petSizePixels = settings.petSize;
   world.pets.forEach(sizePet);
+  if (companionReady) syncCompanionMode();
   if (settings.monster && !monsterShown) world.pets.forEach(pet => emote(pet, '⚡'));
   monsterShown = settings.monster;
 
@@ -264,12 +275,15 @@ async function openSettings() {
 }
 
 const menuActions = (pet?: Pet) => ({
+  companion: pet && pet === companionPet && companion && stageOf(companion) !== 'egg' ? companionMenu(companion, pet) : undefined,
+  companionMode: settings.companionMode,
+  toggleCompanionMode: () => updateSettings({ companionMode: !settings.companionMode }),
   chat: pet ? { label: pet.label, enabled: settings.aiEnabled, run: () => (settings.aiEnabled ? void openChat(pet) : void openSettings()) } : undefined,
   treat: () => giveTreat(pet),
   ball: () => throwBall(pet),
   add: addPet,
   scenario: applyScenario,
-  remove: pet ? { label: pet.label, run: () => removePet(pet) } : undefined,
+  remove: pet && pet !== companionPet ? { label: pet.label, run: () => removePet(pet) } : undefined,
   following,
   toggleFollow: () => { setFollowing(!following); void refreshTray(); },
   music: settings.music,
@@ -441,6 +455,170 @@ function wakeAll() {
   if (greeter) Object.assign(greeter, { tooltip: 'Welcome back!', tooltipTimer: 0, tooltipCooldown: 3 });
 }
 
+// ---------------------------------------------------------------- companion (Tamagotchi)
+
+const AWAY_MS = 20 * 60 * 1000;
+let companionClock = 0; // seconds since the last needs tick
+let companionSaveClock = 0;
+let companionSpeechClock = 20;
+
+const say = (pet: Pet, text: string) => Object.assign(pet, { tooltip: text, tooltipTimer: 0, tooltipCooldown: 4 });
+
+function morphPet(pet: Pet, typeKey: string) {
+  const type = petTypes[typeKey] ?? Egg;
+  const images = loadSprites(type);
+  Object.assign(pet, { typeKey, type, images, currentImage: images.walk[0], animationFrame: 0 });
+}
+
+// Keep the pet in step with the needs: hatching, growing, mood and sleep.
+function applyCompanion(pet: Pet, c: Companion) {
+  if (stageOf(c) === 'egg') {
+    pet.eggCompletion = Math.min(0.99, c.age / HATCH_SECONDS);
+  } else {
+    if (pet.eggCompletion < 1) {
+      pet.eggCompletion = 1;
+      morphPet(pet, c.typeKey);
+      spawn('confetti', pet.position.x, pet.position.y - pet.dimensions.y, 30);
+      emote(pet, '🐣');
+      say(pet, 'Hello world!');
+      pet.squash = 1;
+      goIdle(pet, 'sit', 2.5);
+    }
+    pet.mood = moodOf(c);
+    if (pet.intent !== 'player' && pet.intent !== 'leave') {
+      if (c.sleeping && pet.state !== 'sleep') goIdle(pet, 'sleep', 3600);
+      else if (!c.sleeping && pet.state === 'sleep' && pet.intent === 'idle') {
+        goIdle(pet, 'sit', 2);
+        emote(pet, '🥱');
+      }
+    }
+  }
+  sizePet(pet);
+}
+
+function spawnCompanion(entering = false) {
+  const c = companion!;
+  const pet = createPet(stageOf(c) === 'egg' ? 'egg' : c.typeKey);
+  pet.label = 'Vizzy';
+  companionPet = pet;
+  applyCompanion(pet, c);
+  if (entering) { // walks back in from the nearest edge
+    const fromLeft = Math.random() < 0.5;
+    pet.position.x = fromLeft ? -pet.dimensions.x : canvas.width + pet.dimensions.x;
+    pet.intent = 'enter';
+    pet.goal = { x: rand(canvas.width * 0.15, canvas.width * 0.85), y: pet.position.y };
+    setState(pet, 'walk', 30);
+  } else {
+    spawn('dust', pet.position.x, pet.position.y, 8);
+  }
+  world.pets.push(pet);
+  return pet;
+}
+
+function startCompanion() {
+  companion = loadCompanion() ?? newCompanion();
+  catchUp(companion, Date.now(), settings.companionSpeed);
+  if (companion.awayUntil === 0) spawnCompanion();
+  saveCompanion(companion);
+  void refreshTray();
+}
+
+function stopCompanion() {
+  if (!companion) return;
+  saveCompanion(companion);
+  const pet = companionPet;
+  companion = null;
+  companionPet = null;
+  if (pet && pet.eggCompletion < 1) world.pets = world.pets.filter(p => p !== pet); // an unhatched egg just goes
+  else if (pet) { pet.mood = 0; sizePet(pet); } // otherwise it stays on as an ordinary pet
+}
+
+function syncCompanionMode() {
+  if (settings.companionMode && !companion) startCompanion();
+  else if (!settings.companionMode && companion) stopCompanion();
+}
+
+function leaveHome() {
+  const c = companion!;
+  c.awayUntil = Date.now() + AWAY_MS / settings.companionSpeed;
+  c.neglect = 0;
+  const pet = companionPet;
+  if (pet) {
+    pet.intent = 'leave';
+    pet.carryingBall = false;
+    pet.goal = { x: pet.position.x > canvas.width / 2 ? canvas.width + pet.dimensions.x * 2 : -pet.dimensions.x * 2, y: pet.position.y };
+    emote(pet, '😤');
+    say(pet, "I'm leaving!");
+  }
+  saveCompanion(c);
+}
+
+function returnHome() {
+  const c = companion!;
+  Object.assign(c, { awayUntil: 0, full: 10, happy: 15, sleeping: false, sick: false, sickTimer: 0 });
+  const pet = spawnCompanion(true);
+  emote(pet, '😤');
+  say(pet, 'Where were you?!');
+  saveCompanion(c);
+}
+
+function companionTick(dt: number) {
+  const c = companion;
+  if (!c) return;
+  if (c.awayUntil) {
+    if (Date.now() >= c.awayUntil) returnHome();
+    return;
+  }
+  if (companionPet && !world.pets.includes(companionPet)) { // it has walked off screen
+    companionPet = null;
+    return;
+  }
+  companionClock += dt;
+  if (companionClock < 1) return;
+  const seconds = companionClock;
+  companionClock = 0;
+
+  const runAway = tick(c, seconds * settings.companionSpeed);
+  if (companionPet) applyCompanion(companionPet, c);
+  if (runAway) {
+    leaveHome();
+    return;
+  }
+  companionSpeechClock -= seconds;
+  if (companionSpeechClock <= 0 && companionPet) {
+    companionSpeechClock = 45 + rand(0, 30);
+    const need = needMessage(c);
+    if (need) say(companionPet, need);
+  }
+  companionSaveClock += seconds;
+  if (companionSaveClock >= 30) {
+    companionSaveClock = 0;
+    saveCompanion(c);
+  }
+}
+
+function companionMenu(c: Companion, pet: Pet): CompanionMenu {
+  const act = (action: (c: Companion) => string, after?: () => void) => () => {
+    say(pet, action(c));
+    after?.();
+    applyCompanion(pet, c);
+    saveCompanion(c);
+    void refreshTray();
+  };
+  const pct = (v: number) => `${Math.round(v)}%`;
+  return {
+    status: `${stageOf(c)[0].toUpperCase() + stageOf(c).slice(1)} · 🍖 ${pct(c.full)}  ❤️ ${pct(c.happy)}  ⚡ ${pct(c.energy)}  🧼 ${pct(c.clean)}${c.sick ? ' 🤒' : ''}`,
+    sleeping: c.sleeping,
+    sick: c.sick,
+    messes: messes(c),
+    feed: act(pal.feed, () => { emote(pet, '😋'); spawn('heart', pet.position.x, pet.position.y - pet.dimensions.y, 3); }),
+    play: act(pal.play, () => { if (!c.sleeping && c.energy >= 15) doTrick(pet); }),
+    clean: act(pal.clean),
+    medicine: act(pal.medicine),
+    toggleSleep: act(() => { c.sleeping = !c.sleeping; return c.sleeping ? 'Zzz…' : 'Good morning! ☀️'; }),
+  };
+}
+
 // ---------------------------------------------------------------- loop
 
 let last = performance.now();
@@ -456,10 +634,13 @@ function loop(now: number) {
     if (settings.monster && world.pets.length > 0 && Math.random() < dt * 0.5) {
       doTrick(world.pets[Math.floor(Math.random() * world.pets.length)]);
     }
+    companionTick(dt);
     updatePets(dt);
     updateBall(dt);
     updateTreats(dt);
     updateParticles(dt);
+    // Pets that have walked off screen (the companion, when it runs away) are gone.
+    world.pets = world.pets.filter(p => p.intent !== 'leave' || (p.position.x > -p.dimensions.x && p.position.x < canvas.width + p.dimensions.x));
 
     // A ball left lying around disappears after a while.
     ballRest = world.ball?.frozen && !world.pets.some(p => p.carryingBall) ? ballRest + dt : 0;
@@ -471,7 +652,12 @@ function loop(now: number) {
   }
   drawFrame();
   if (settings.monster && !paused) drawDisco();
+  if (companion) drawCompanionExtras(companion, companionPet);
   if (player) drawPlayerHighlight(player, focused);
-  requestAnimationFrame(loop);
+  companionReady = true;
+syncCompanionMode();
+requestAnimationFrame(loop);
 }
+companionReady = true;
+syncCompanionMode();
 requestAnimationFrame(loop);

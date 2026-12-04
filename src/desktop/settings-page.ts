@@ -8,14 +8,15 @@ const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as
 
 const ids = [
   'petSize', 'energy', 'musicVolume', 'tooltips', 'sound', 'monster', 'music', 'decor', 'sleepWhenIdle',
-  'aiEnabled', 'aiProvider', 'aiApiKey', 'aiModel', 'aiBaseUrl', 'aiAbout',
+  'aiEnabled', 'aiProvider', 'aiApiKey', 'aiModel', 'aiBaseUrl', 'aiAbout', 'companionMode', 'companionSpeed',
 ] as const;
 type Field = typeof ids[number];
 const fields = Object.fromEntries(ids.map(id => [id, el<HTMLInputElement>(id)])) as Record<Field, HTMLInputElement>;
 
 const read = (key: Field) => {
   const field = fields[key];
-  return field.type === 'checkbox' ? field.checked : field.type === 'range' ? Number(field.value) : field.value;
+  if (field.type === 'checkbox') return field.checked;
+  return field.type === 'range' || key === 'companionSpeed' ? Number(field.value) : field.value;
 };
 
 function labels() {

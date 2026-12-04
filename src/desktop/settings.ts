@@ -22,6 +22,8 @@ export type DesktopSettings = {
   aiModel: string,
   aiBaseUrl: string,
   aiAbout: string,
+  companionMode: boolean,
+  companionSpeed: number,
 }
 
 export const SETTINGS_EVENT = 'settings-changed'; // main -> everyone, payload: DesktopSettings
@@ -33,7 +35,7 @@ export type ChatState = { key: string, state: 'thinking' | 'reply', text?: strin
 export const SETTINGS_REQUEST_EVENT = 'settings-request'; // a window -> main: send me the current state
 
 const KEY = 'dashpets.desktop';
-const DEFAULTS: DesktopSettings = { petSize: 75, energy: 1, tooltips: true, sound: false, monster: false, music: false, track: 'adventure', musicVolume: 0.5, roster: ['dog'], scene: 'plain', decor: true, sleepWhenIdle: true, aiEnabled: false, aiProvider: 'openai', aiApiKey: '', aiModel: '', aiBaseUrl: '', aiAbout: '' };
+const DEFAULTS: DesktopSettings = { petSize: 75, energy: 1, tooltips: true, sound: false, monster: false, music: false, track: 'adventure', musicVolume: 0.5, roster: ['dog'], scene: 'plain', decor: true, sleepWhenIdle: true, aiEnabled: false, aiProvider: 'openai', aiApiKey: '', aiModel: '', aiBaseUrl: '', aiAbout: '', companionMode: false, companionSpeed: 1 };
 
 export function loadSettings(): DesktopSettings {
   try {
