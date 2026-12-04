@@ -70,7 +70,6 @@ export async function buildMenu(a: MenuActions): Promise<Menu> {
       await CheckMenuItem.new({ text: 'Follow cursor', checked: a.following, action: a.toggleFollow }),
       musicMenu,
       await CheckMenuItem.new({ text: 'Discode mode ⚡', checked: a.monster, action: a.toggleMonster }),
-      await CheckMenuItem.new({ text: 'Background decorations', checked: a.decor, action: a.toggleDecor }),
       await CheckMenuItem.new({ text: 'Paused', checked: a.paused, action: a.togglePause }),
       await separator(),
       await MenuItem.new({ text: 'Settings…', action: a.openSettings }),
