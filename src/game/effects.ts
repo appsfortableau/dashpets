@@ -35,14 +35,46 @@ export function updateParticles(dt: number) {
 // ---- Sound: tiny synthesized blips, off unless enabled in the settings. ----
 let audio: AudioContext | null = null
 
-type Sound = 'select' | 'love' | 'catch' | 'hatch' | 'munch' | 'boing'
-const NOTES: Record<Sound, [number, number][]> = {
+export type Sound =
+  | 'select' | 'love' | 'catch' | 'hatch' | 'munch' | 'boing'
+  // interface and effects
+  | 'poke' | 'whoosh' | 'plop' | 'throw' | 'poof' | 'wake' | 'ping' | 'jingle' | 'disco' | 'happy' | 'sad'
+  // pet voices
+  | 'bark' | 'meow' | 'blub' | 'chirp' | 'squeak' | 'boo' | 'screech' | 'roar'
+
+// [start frequency, length in seconds, optional end frequency to slide to]
+type Note = [number, number, number?]
+const NOTES: Record<Sound, Note[]> = {
   select: [[660, 0.06]],
   love: [[880, 0.08], [1175, 0.1]],
   catch: [[520, 0.05], [780, 0.07]],
   hatch: [[523, 0.1], [659, 0.1], [784, 0.1], [1047, 0.2]],
   munch: [[220, 0.04], [180, 0.04], [220, 0.04]],
   boing: [[300, 0.05], [500, 0.08]],
+  poke: [[740, 0.04], [988, 0.05]],
+  whoosh: [[200, 0.25, 1400]],
+  plop: [[600, 0.05, 200]],
+  throw: [[300, 0.12, 900]],
+  poof: [[400, 0.08, 100], [200, 0.08, 80]],
+  wake: [[300, 0.15, 500], [500, 0.15, 300]],
+  ping: [[880, 0.07], [1320, 0.12]],
+  jingle: [[523, 0.07], [659, 0.07], [784, 0.07], [1047, 0.14]],
+  disco: [[392, 0.08], [494, 0.08], [587, 0.08], [784, 0.08], [587, 0.08], [784, 0.16]],
+  happy: [[660, 0.06], [880, 0.06], [1320, 0.1]],
+  sad: [[440, 0.12, 330], [330, 0.2, 220]],
+  bark: [[520, 0.05, 330], [480, 0.07, 300]],
+  meow: [[500, 0.12, 800], [800, 0.18, 420]],
+  blub: [[300, 0.05, 520], [520, 0.05, 300]],
+  chirp: [[1800, 0.05, 2400], [2400, 0.05, 1800], [2000, 0.06, 2600]],
+  squeak: [[1400, 0.06, 2000]],
+  boo: [[220, 0.25, 140]],
+  screech: [[1500, 0.12, 2800]],
+  roar: [[160, 0.3, 90]],
+}
+// Everything is a square wave unless listed here.
+const WAVES: Partial<Record<Sound, OscillatorType>> = {
+  whoosh: 'sawtooth', screech: 'sawtooth', roar: 'sawtooth', meow: 'sine', blub: 'sine', chirp: 'sine',
+  ping: 'sine', boo: 'triangle', wake: 'triangle', sad: 'triangle', poof: 'triangle',
 }
 
 export function play(sound: Sound) {
@@ -50,11 +82,12 @@ export function play(sound: Sound) {
   try {
     audio ??= new AudioContext()
     let t = audio.currentTime
-    for (const [freq, len] of NOTES[sound]) {
+    for (const [freq, len, slideTo] of NOTES[sound]) {
       const osc = audio.createOscillator()
       const gain = audio.createGain()
-      osc.type = 'square'
-      osc.frequency.value = freq
+      osc.type = WAVES[sound] ?? 'square'
+      osc.frequency.setValueAtTime(freq, t)
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + len)
       gain.gain.setValueAtTime(0.04, t)
       gain.gain.exponentialRampToValueAtTime(0.0001, t + len)
       osc.connect(gain).connect(audio.destination)

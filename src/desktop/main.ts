@@ -20,6 +20,7 @@ import * as pal from './companion';
 import { Companion, HATCH_SECONDS, catchUp, loadCompanion, messes, moodOf, needMessage, newCompanion, saveCompanion, stageOf, stageScale, tick } from './companion';
 import { drawCompanionExtras } from './companion-hud';
 import { CHAT_STATE_EVENT, CHAT_TARGET_EVENT, ChatState, DesktopSettings, SETTINGS_EVENT, SETTINGS_PATCH_EVENT, SETTINGS_REQUEST_EVENT, loadSettings, saveSettings } from './settings';
+import { voiceOf } from './voices';
 import { drawDecor } from './decor';
 import { drawDisco } from './disco';
 import { drawPlayerHighlight } from './highlight';
@@ -98,6 +99,7 @@ function addPet(family: string) {
   const pet = createPet(variants[Math.floor(Math.random() * variants.length)]);
   world.pets.push(pet);
   spawn('dust', pet.position.x, pet.position.y, 8);
+  play('poof');
   saveRoster();
 }
 
@@ -113,10 +115,12 @@ function applyScenario(requested: string) {
   world.pets = [...typeKeys.map(createPet), ...(companionPet && world.pets.includes(companionPet) ? [companionPet] : [])]; // the companion stays
   for (const pet of world.pets) spawn('dust', pet.position.x, pet.position.y - pet.dimensions.y / 2, 8);
   updateSettings({ roster: typeKeys, scene: scenario.theme });
+  play('jingle');
 }
 
 function removePet(pet: Pet) {
   spawn('dust', pet.position.x, pet.position.y - pet.dimensions.y / 2, 10);
+  play('poof');
   if (pet === player) stopPlay();
   world.pets = world.pets.filter(p => p !== pet);
   saveRoster();
@@ -146,7 +150,10 @@ function applySettings() {
   world.settings.displaySettings.petSizePixels = settings.petSize;
   world.pets.forEach(sizePet);
   if (companionReady) syncCompanionMode();
-  if (settings.monster && !monsterShown) world.pets.forEach(pet => emote(pet, '⚡'));
+  if (settings.monster && !monsterShown) {
+    world.pets.forEach(pet => emote(pet, '⚡'));
+    play('disco');
+  }
   monsterShown = settings.monster;
 
   setMusicTrack(settings.track);
@@ -231,6 +238,7 @@ window.addEventListener('keydown', e => {
     doTrick(player);
   } else if (key === 'b' && !e.repeat) {
     player.tooltip = SOUNDS[player.type.family] ?? 'Hi!';
+    play(voiceOf(player.type.family));
     player.tooltipTimer = 0;
     player.tooltipCooldown = 1.5;
     emote(player, '💬');
@@ -270,6 +278,7 @@ listen<ChatState>(CHAT_STATE_EVENT, ({ payload }) => {
   const firstSentence = (payload.text ?? '').split(/(?<=[.!?])\s/)[0];
   Object.assign(pet, { tooltip: firstSentence.slice(0, 80), tooltipTimer: 0, tooltipCooldown: 5 });
   emote(pet, '💬');
+  play('ping');
 });
 
 async function openSettings() {
@@ -406,7 +415,10 @@ canvas.addEventListener('pointerup', () => {
 
 canvas.addEventListener('dblclick', e => {
   const pet = hitTest(at(e));
-  if (pet) doTrick(pet);
+  if (pet) {
+    doTrick(pet);
+    play('whoosh');
+  }
 });
 
 function poke(pet: Pet) {
@@ -417,6 +429,7 @@ function poke(pet: Pet) {
   if (pet.state === 'sleep') goIdle(pet, 'sit', 2);
   pet.squash = 0.6;
   emote(pet, '❗');
+  play('poke');
 }
 
 // ---------------------------------------------------------------- treats and ball
@@ -427,6 +440,7 @@ function giveTreat(pet?: Pet) {
     ? { x: pet.position.x + pet.facing * pet.dimensions.x, y: pet.position.y - pet.dimensions.y * 1.5 }
     : { x: rand(80, canvas.width - 80), y: 60 };
   dropTreat(spot);
+  play('plop');
 }
 
 function throwBall(pet?: Pet) {
@@ -436,6 +450,7 @@ function throwBall(pet?: Pet) {
     ? { position: { x: pet.position.x, y: pet.position.y - pet.dimensions.y }, velocity: { x: dir * rand(350, 700), y: -rand(500, 800) }, frozen: false }
     : { position: { x: rand(80, canvas.width - 80), y: 60 }, velocity: { x: dir * rand(350, 700), y: 0 }, frozen: false };
   ballRest = 0;
+  play('throw');
   onBallThrown(); // the nearest pets run after it, and the one that catches it brings it to your cursor
 }
 
@@ -461,6 +476,7 @@ function wakeAll() {
     goIdle(pet, 'sit', 2);
     emote(pet, '🥱');
   }
+  play('wake');
   const greeter = world.pets[Math.floor(Math.random() * world.pets.length)];
   if (greeter) Object.assign(greeter, { tooltip: 'Welcome back!', tooltipTimer: 0, tooltipCooldown: 3 });
 }
@@ -559,6 +575,7 @@ function applyCompanion(pet: Pet, c: Companion) {
       morphPet(pet, c.typeKey);
       spawn('confetti', pet.position.x, pet.position.y - pet.dimensions.y, 30);
       emote(pet, '🐣');
+      play('hatch');
       say(pet, 'Hello world!');
       pet.squash = 1;
       goIdle(pet, 'sit', 2.5);
@@ -627,6 +644,7 @@ function leaveHome() {
     pet.carryingBall = false;
     pet.goal = { x: pet.position.x > canvas.width / 2 ? canvas.width + pet.dimensions.x * 2 : -pet.dimensions.x * 2, y: pet.position.y };
     emote(pet, '😤');
+    play('sad');
     say(pet, "I'm leaving!");
   }
   saveCompanion(c);
@@ -690,16 +708,18 @@ function companionMenu(c: Companion, pet: Pet): CompanionMenu {
     sleeping: c.sleeping,
     sick: c.sick,
     messes: messes(c),
-    feed: act(pal.feed, () => { emote(pet, '😋'); spawn('heart', pet.position.x, pet.position.y - pet.dimensions.y, 3); }),
-    play: act(pal.play, () => { if (!c.sleeping && c.energy >= 15) doTrick(pet); }),
+    feed: act(pal.feed, () => { play('munch'); emote(pet, '😋'); spawn('heart', pet.position.x, pet.position.y - pet.dimensions.y, 3); }),
+    play: act(pal.play, () => { if (!c.sleeping && c.energy >= 15) { doTrick(pet); play('happy'); } }),
     clean: act(pal.clean),
-    medicine: act(pal.medicine),
+    medicine: act(pal.medicine, () => play('love')),
     toggleSleep: act(() => { c.sleeping = !c.sleeping; return c.sleeping ? 'Zzz…' : 'Good morning! ☀️'; }),
   };
 }
 
 // ---------------------------------------------------------------- loop
 
+const spoken = new WeakMap<Pet, string>();
+let lastVoiceAt = 0;
 let last = performance.now();
 function loop(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000);
@@ -712,6 +732,16 @@ function loop(now: number) {
     // Disco: now and then someone busts a move.
     if (settings.monster && world.pets.length > 0 && Math.random() < dt * 0.5) {
       doTrick(world.pets[Math.floor(Math.random() * world.pets.length)]);
+    }
+    // A pet that starts speaking makes its own sound (at most one every 0.4 s).
+    for (const pet of world.pets) {
+      if (pet.tooltip && spoken.get(pet) !== pet.tooltip) {
+        spoken.set(pet, pet.tooltip);
+        if (now - lastVoiceAt > 400) {
+          lastVoiceAt = now;
+          play(voiceOf(pet.type.family));
+        }
+      } else if (!pet.tooltip) spoken.delete(pet);
     }
     companionTick(dt);
     updatePets(dt);
