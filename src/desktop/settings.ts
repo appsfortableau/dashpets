@@ -1,17 +1,20 @@
+import type { Theme } from '@/settings';
+
 // Saved in localStorage, which the main and settings windows share. The settings window edits
-// everything except `roster`; the main window owns that.
+// everything except `roster`; the main window owns that and `scene`.
 export type DesktopSettings = {
   petSize: number,
   energy: number,
   tooltips: boolean,
   sound: boolean,
   roster: string[],
+  scene: Theme,
 }
 
 export const SETTINGS_EVENT = 'settings-changed';
 
 const KEY = 'dashpets.desktop';
-const DEFAULTS: DesktopSettings = { petSize: 75, energy: 1, tooltips: true, sound: false, roster: ['dog'] };
+const DEFAULTS: DesktopSettings = { petSize: 75, energy: 1, tooltips: true, sound: false, roster: ['dog'], scene: 'plain' };
 
 export function loadSettings(): DesktopSettings {
   try {

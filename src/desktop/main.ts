@@ -9,12 +9,13 @@ import { TrayIcon } from '@tauri-apps/api/tray';
 import { Window, getCurrentWindow } from '@tauri-apps/api/window';
 import { Egg, families, petTypes } from '@/petTypes';
 import { PetState, Pet, Vec2 } from '@/types/pet';
-import { world, hitTest, groundY, rand } from '@/game/state';
+import { world, hitTest, groundY, freeRoam, rand } from '@/game/state';
 import { updatePets, goIdle } from '@/game/pets';
 import { drawFrame } from '@/game/draw';
 import { spawn, updateParticles } from '@/game/effects';
 import { buildMenu } from './menu';
 import { SETTINGS_EVENT, loadSettings, saveSettings } from './settings';
+import { resolveTypeKey, scenarios } from './scenarios';
 
 const canvas = document.getElementById('gameCanvas') as HTMLCanvasElement;
 world.canvas = canvas;
@@ -47,7 +48,7 @@ function createPet(typeKey: string): Pet {
   const pet = {
     key: `${typeKey}#${++petCounter}`, label: type.label, tupleId: 0, dataPoint: {}, group: '',
     typeKey, type, images, currentImage: images.walk[0],
-    position: { x: rand(60, canvas.width - 60), y: groundY() }, velocity: { x: 0, y: 0 },
+    position: { x: rand(60, canvas.width - 60), y: 0 }, velocity: { x: 0, y: 0 },
     dimensions: { x: 0, y: 0 },
     facing: Math.random() < 0.5 ? 1 : -1, wanderAngle: rand(0, Math.PI * 2),
     state: 'walk', stateTime: 0, stateDuration: rand(1, 4), intent: 'idle', goal: null,
@@ -58,6 +59,8 @@ function createPet(typeKey: string): Pet {
     tooltip: '', tooltipTimer: 0, tooltipCooldown: rand(3, 15), emote: null,
   } as Pet;
   sizePet(pet);
+  // Swimmers and followers use the whole screen; everyone else stands on the ground line.
+  pet.position.y = (freeRoam() || pet.type.canFly) && !pet.type.floor ? rand(pet.dimensions.y + 10, canvas.height) : groundY();
   return pet;
 }
 
@@ -76,6 +79,18 @@ function addPet(family: string) {
   world.pets.push(pet);
   spawn('dust', pet.position.x, pet.position.y, 8);
   saveRoster();
+}
+
+function applyScenario(id: string) {
+  const scenario = scenarios.find(s => s.id === id);
+  if (!scenario) return;
+  const typeKeys = scenario.pets(world.pets.map(p => p.typeKey)).map(resolveTypeKey);
+  for (const pet of world.pets) spawn('dust', pet.position.x, pet.position.y - pet.dimensions.y / 2, 8);
+  dragging = null;
+  world.settings.sceneSettings.theme = scenario.theme;
+  world.pets = typeKeys.map(createPet);
+  for (const pet of world.pets) spawn('dust', pet.position.x, pet.position.y - pet.dimensions.y / 2, 8);
+  saveSettings({ ...loadSettings(), roster: typeKeys, scene: scenario.theme });
 }
 
 function removePet(pet: Pet) {
@@ -97,6 +112,7 @@ function applySettings() {
 }
 applySettings();
 listen(SETTINGS_EVENT, applySettings);
+world.settings.sceneSettings.theme = settings.scene;
 world.pets = settings.roster.map(createPet);
 
 // ---------------------------------------------------------------- modes
@@ -125,6 +141,7 @@ async function openSettings() {
 
 const menuActions = (pet?: Pet) => ({
   add: addPet,
+  scenario: applyScenario,
   remove: pet ? { label: pet.label, run: () => removePet(pet) } : undefined,
   following,
   toggleFollow: () => { setFollowing(!following); void refreshTray(); },

@@ -48,7 +48,7 @@ export function reduceMotion(): boolean {
 export function groundY(): number {
   const theme = world.settings.sceneSettings.theme
   const h = world.canvas.height
-  return theme === 'plain' ? h - 2 : h - Math.min(40, h * 0.08)
+  return theme === 'plain' || world.transparent ? h - 2 : h - Math.min(40, h * 0.08)
 }
 
 export function isNight(): boolean {
