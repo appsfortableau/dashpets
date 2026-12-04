@@ -35,6 +35,21 @@
         "resizable": false,
         "alwaysOnTop": true,
         "center": true
+      },
+      {
+        "label": "notch",
+        "title": "DashPets Notch",
+        "url": "notch.html",
+        "width": 600,
+        "height": 110,
+        "visible": false,
+        "transparent": true,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "shadow": false,
+        "resizable": false,
+        "focus": false
       }
     ],
     "security": {

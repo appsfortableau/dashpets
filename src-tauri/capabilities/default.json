@@ -4,7 +4,8 @@
   "description": "Desktop pets window",
   "windows": [
     "main",
-    "settings"
+    "settings",
+    "notch"
   ],
   "permissions": [
     "core:default",

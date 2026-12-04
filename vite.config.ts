@@ -10,6 +10,7 @@ export default defineConfig({
         config: './config.html', // Additional HTML file
         desktop: './desktop.html', // Tauri desktop pets
         settings: './settings.html', // Tauri desktop settings window
+        notch: './notch.html', // Tauri desktop notch decorations
       },
     },
   },
