@@ -9,8 +9,9 @@ import { TrayIcon } from '@tauri-apps/api/tray';
 import { Window, getCurrentWindow } from '@tauri-apps/api/window';
 import { Egg, families, petTypes } from '@/petTypes';
 import { PetState, Pet, Vec2 } from '@/types/pet';
-import { world, hitTest, groundY, freeRoam, rand } from '@/game/state';
-import { updatePets, goIdle, emote, doTrick, takeControl, releaseControl } from '@/game/pets';
+import { world, hitTest, groundY, freeRoam, rand, dist } from '@/game/state';
+import { updatePets, updateBall, updateTreats, onBallThrown, dropTreat, goIdle, emote, doTrick, takeControl, releaseControl } from '@/game/pets';
+import { detectStroke, releaseVelocity, PointerSample } from '@/game/input';
 import { drawFrame } from '@/game/draw';
 import { spawn, updateParticles, play } from '@/game/effects';
 import { buildMenu } from './menu';
@@ -25,6 +26,7 @@ const canvas = document.getElementById('gameCanvas') as HTMLCanvasElement;
 world.canvas = canvas;
 world.ctx = canvas.getContext('2d')!;
 world.transparent = true;
+world.settings.sceneSettings.dayNight = true; // pets get sleepy at night (the tint is skipped on the desktop)
 world.backdrop = () => { if (settings.decor) drawDecor(); };
 world.settings.sceneSettings.theme = 'plain';
 
@@ -242,6 +244,8 @@ async function openSettings() {
 }
 
 const menuActions = (pet?: Pet) => ({
+  treat: () => giveTreat(pet),
+  ball: () => throwBall(pet),
   add: addPet,
   scenario: applyScenario,
   remove: pet ? { label: pet.label, run: () => removePet(pet) } : undefined,
@@ -301,35 +305,120 @@ function setIgnore(ignore: boolean) {
 }
 
 listen<Vec2>('cursor', ({ payload: p }) => {
+  if (!world.pointer || dist(p, world.pointer) > 2) lastActivity = performance.now();
   world.pointer = p;
-  if (dragging) return; // keep the mouse while holding a pet
+  if (press) return; // keep the mouse while a pet is pressed or held
   const pet = hitTest(p);
   world.pets.forEach(x => (x.hover = x === pet));
   setIgnore(!pet);
 });
 
-// Minimal drag; the full pointer logic (tricks, petting, treats) moves into a shared module next.
+// A press becomes a drag once the pointer moves; without moving it is a click (a poke).
+type Press = { pet: Pet, start: Vec2, history: PointerSample[] };
+let press: Press | null = null;
+const at = (e: MouseEvent): Vec2 => ({ x: e.clientX, y: e.clientY });
+
 canvas.addEventListener('pointerdown', e => {
   resumeMusic();
   if (e.button !== 0) return;
-  const pet = hitTest({ x: e.clientX, y: e.clientY });
+  const pet = hitTest(at(e));
   if (!pet) return;
-  dragging = pet;
-  pet.dragged = true;
+  press = { pet, start: at(e), history: [{ p: at(e), t: performance.now() }] };
   if (pet === player) void win.setFocus(); // clicking your pet takes the keyboard back
-  else pet.intent = 'idle';
   canvas.setPointerCapture(e.pointerId);
 });
+
 canvas.addEventListener('pointermove', e => {
-  if (!dragging) return;
-  dragging.position = { x: e.clientX, y: e.clientY + dragging.dimensions.y * 0.85 };
+  const p = at(e);
+  if (!press) {
+    const pet = hitTest(p);
+    if (pet) detectStroke(pet, p); // rubbing back and forth pets it
+    return;
+  }
+  press.history.push({ p, t: performance.now() });
+  if (press.history.length > 20) press.history.shift();
+  if (!dragging && dist(p, press.start) > 6) {
+    dragging = press.pet;
+    dragging.dragged = true;
+    dragging.carryingBall = false;
+    if (dragging !== player) dragging.intent = 'idle';
+    emote(dragging, '😲');
+  }
+  if (dragging) dragging.position = { x: p.x, y: p.y + dragging.dimensions.y * 0.85 }; // held by the scruff
 });
+
 canvas.addEventListener('pointerup', () => {
-  if (!dragging) return;
-  dragging.dragged = false;
-  dragging.airborne = true;
-  dragging = null;
+  if (!press) return;
+  const { pet, history } = press;
+  press = null;
+  if (dragging) {
+    dragging.dragged = false;
+    dragging.airborne = true; // tossed, then falls back down
+    dragging.fallVelocity = releaseVelocity(history);
+    dragging.fallVelocity.y = Math.min(dragging.fallVelocity.y, 0) * 0.3;
+    dragging.fallVelocity.x *= 0.3;
+    dragging = null;
+  } else {
+    poke(pet);
+  }
 });
+
+canvas.addEventListener('dblclick', e => {
+  const pet = hitTest(at(e));
+  if (pet) doTrick(pet);
+});
+
+function poke(pet: Pet) {
+  if (pet.state === 'sleep') goIdle(pet, 'sit', 2);
+  pet.squash = 0.6;
+  emote(pet, '❗');
+}
+
+// ---------------------------------------------------------------- treats and ball
+// The window ignores the mouse over empty desktop, so these come from the menu instead.
+
+function giveTreat(pet?: Pet) {
+  const spot = pet
+    ? { x: pet.position.x + pet.facing * pet.dimensions.x, y: pet.position.y - pet.dimensions.y * 1.5 }
+    : { x: rand(80, canvas.width - 80), y: 60 };
+  dropTreat(spot);
+}
+
+function throwBall(pet?: Pet) {
+  const dir = Math.random() < 0.5 ? -1 : 1;
+  world.pets.forEach(p => (p.carryingBall = false));
+  world.ball = pet
+    ? { position: { x: pet.position.x, y: pet.position.y - pet.dimensions.y }, velocity: { x: dir * rand(350, 700), y: -rand(500, 800) }, frozen: false }
+    : { position: { x: rand(80, canvas.width - 80), y: 60 }, velocity: { x: dir * rand(350, 700), y: 0 }, frozen: false };
+  ballRest = 0;
+  onBallThrown(); // the nearest pets run after it, and the one that catches it brings it to your cursor
+}
+
+// ---------------------------------------------------------------- idle: pets nap when you are away
+
+let lastActivity = performance.now();
+let asleep = false;
+let ballRest = 0;
+
+function sleepAll() {
+  asleep = true;
+  for (const pet of world.pets) {
+    if (pet.eggCompletion < 1 || pet === player) continue;
+    goIdle(pet, 'sleep', 3600);
+    emote(pet, '💤');
+  }
+}
+
+function wakeAll() {
+  asleep = false;
+  for (const pet of world.pets) {
+    if (pet.state !== 'sleep') continue;
+    goIdle(pet, 'sit', 2);
+    emote(pet, '🥱');
+  }
+  const greeter = world.pets[Math.floor(Math.random() * world.pets.length)];
+  if (greeter) Object.assign(greeter, { tooltip: 'Welcome back!', tooltipTimer: 0, tooltipCooldown: 3 });
+}
 
 // ---------------------------------------------------------------- loop
 
@@ -347,7 +436,17 @@ function loop(now: number) {
       doTrick(world.pets[Math.floor(Math.random() * world.pets.length)]);
     }
     updatePets(dt);
+    updateBall(dt);
+    updateTreats(dt);
     updateParticles(dt);
+
+    // A ball left lying around disappears after a while.
+    ballRest = world.ball?.frozen && !world.pets.some(p => p.carryingBall) ? ballRest + dt : 0;
+    if (ballRest > 15) world.ball = null;
+
+    const idleFor = now - lastActivity;
+    if (settings.sleepWhenIdle && !asleep && !player && idleFor > 120_000) sleepAll();
+    else if (asleep && idleFor < 1_000) wakeAll();
   }
   drawFrame();
   if (settings.monster && !paused) drawDisco();

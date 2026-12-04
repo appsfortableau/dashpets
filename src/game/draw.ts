@@ -17,7 +17,7 @@ export function drawFrame() {
   pets.forEach(drawPet)
   if (world.ball) drawBall()
   world.particles.forEach(drawParticle)
-  if (isNight()) {
+  if (isNight() && !world.transparent) {
     ctx.fillStyle = 'rgba(10, 15, 55, 0.35)'
     ctx.fillRect(0, 0, canvas.width, canvas.height)
   }

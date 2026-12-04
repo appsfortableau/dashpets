@@ -15,6 +15,7 @@ const fields = {
   monster: el<HTMLInputElement>('monster'),
   music: el<HTMLInputElement>('music'),
   decor: el<HTMLInputElement>('decor'),
+  sleepWhenIdle: el<HTMLInputElement>('sleepWhenIdle'),
 };
 type Field = keyof typeof fields;
 const isNumber = (key: Field) => fields[key].type === 'range';

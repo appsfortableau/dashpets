@@ -15,6 +15,7 @@ export type DesktopSettings = {
   roster: string[],
   scene: Theme,
   decor: boolean,
+  sleepWhenIdle: boolean,
 }
 
 export const SETTINGS_EVENT = 'settings-changed'; // main -> everyone, payload: DesktopSettings
@@ -22,7 +23,7 @@ export const SETTINGS_PATCH_EVENT = 'settings-patch'; // a window -> main, paylo
 export const SETTINGS_REQUEST_EVENT = 'settings-request'; // a window -> main: send me the current state
 
 const KEY = 'dashpets.desktop';
-const DEFAULTS: DesktopSettings = { petSize: 75, energy: 1, tooltips: true, sound: false, monster: false, music: false, track: 'adventure', musicVolume: 0.5, roster: ['dog'], scene: 'plain', decor: true };
+const DEFAULTS: DesktopSettings = { petSize: 75, energy: 1, tooltips: true, sound: false, monster: false, music: false, track: 'adventure', musicVolume: 0.5, roster: ['dog'], scene: 'plain', decor: true, sleepWhenIdle: true };
 
 export function loadSettings(): DesktopSettings {
   try {

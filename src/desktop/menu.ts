@@ -4,6 +4,8 @@ import { scenarios } from './scenarios';
 import { tracks } from './music';
 
 export type MenuActions = {
+  treat: () => void,
+  ball: () => void,
   add: (family: string) => void,
   remove?: { label: string, run: () => void },
   scenario: (id: string) => void,
@@ -65,6 +67,8 @@ export async function buildMenu(a: MenuActions): Promise<Menu> {
       ...(a.remove ? [await MenuItem.new({ text: `Remove ${a.remove.label}`, action: a.remove.run })] : []),
       ...(a.play ? [await MenuItem.new({ text: `🎮 Play as ${a.play.label}`, action: a.play.run })] : []),
       ...(a.stopPlay ? [await MenuItem.new({ text: '🎮 Stop playing (Esc)', action: a.stopPlay })] : []),
+      await MenuItem.new({ text: '🍖 Drop a treat', action: a.treat }),
+      await MenuItem.new({ text: '🎾 Throw a ball', action: a.ball }),
       scenarioMenu,
       await separator(),
       await CheckMenuItem.new({ text: 'Follow cursor', checked: a.following, action: a.toggleFollow }),
