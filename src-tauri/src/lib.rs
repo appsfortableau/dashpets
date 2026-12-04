@@ -167,6 +167,21 @@ async fn ai_chat(req: ChatRequest) -> Result<String, String> {
     text.map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).ok_or_else(|| "The AI answered with nothing.".into())
 }
 
+// The NAME of the app in front, nothing more; macOS needs no permission for this.
+#[tauri::command]
+fn frontmost_app() -> Option<String> {
+    #[cfg(target_os = "macos")]
+    {
+        use objc2_app_kit::NSWorkspace;
+        let app = NSWorkspace::sharedWorkspace().frontmostApplication()?;
+        let name = app.localizedName()?.to_string();
+        // Ignore ourselves: clicking a pet brings DashPets to the front.
+        return if name.to_lowercase().contains("dashpets") { None } else { Some(name) };
+    }
+    #[cfg(not(target_os = "macos"))]
+    None
+}
+
 #[tauri::command]
 fn quit(app: tauri::AppHandle) {
     app.exit(0);
@@ -174,7 +189,7 @@ fn quit(app: tauri::AppHandle) {
 
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![quit, notch_info, ai_chat])
+        .invoke_handler(tauri::generate_handler![quit, notch_info, ai_chat, frontmost_app])
         .setup(|app| {
             // Menu bar app: no Dock icon. Quit lives in the pet/tray menu.
             #[cfg(target_os = "macos")]

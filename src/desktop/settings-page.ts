@@ -8,7 +8,7 @@ const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as
 
 const ids = [
   'petSize', 'energy', 'musicVolume', 'tooltips', 'sound', 'monster', 'music', 'decor', 'sleepWhenIdle',
-  'aiEnabled', 'aiProvider', 'aiApiKey', 'aiModel', 'aiBaseUrl', 'aiAbout', 'companionMode', 'companionSpeed',
+  'aiEnabled', 'aiProvider', 'aiApiKey', 'aiModel', 'aiBaseUrl', 'aiAbout', 'companionMode', 'companionSpeed', 'clippy', 'clippyReminders',
 ] as const;
 type Field = typeof ids[number];
 const fields = Object.fromEntries(ids.map(id => [id, el<HTMLInputElement>(id)])) as Record<Field, HTMLInputElement>;

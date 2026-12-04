@@ -45,6 +45,7 @@ function systemPrompt(t: ChatTarget): string {
     `Stay in character: playful and warm, answer in one to three short sentences, and add an occasional pet noise or emoji.`,
     `You cannot see the user's screen or any dashboard unless they tell you about it. If you don't know something, say so cheerfully.`,
     about ? `What you know about the user and their work:\n${about}` : '',
+    t.context ?? '',
   ].filter(Boolean).join('\n');
 }
 

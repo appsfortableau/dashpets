@@ -14,7 +14,8 @@ import { updatePets, updateBall, updateTreats, onBallThrown, dropTreat, goIdle, 
 import { detectStroke, releaseVelocity, PointerSample } from '@/game/input';
 import { drawFrame } from '@/game/draw';
 import { spawn, updateParticles, play } from '@/game/effects';
-import { buildMenu, CompanionMenu } from './menu';
+import { buildMenu, buildOfferMenu, CompanionMenu } from './menu';
+import { REMINDERS, categoryOf, pickQuip } from './clippy';
 import * as pal from './companion';
 import { Companion, HATCH_SECONDS, catchUp, loadCompanion, messes, moodOf, needMessage, newCompanion, saveCompanion, stageOf, stageScale, tick } from './companion';
 import { drawCompanionExtras } from './companion-hud';
@@ -248,11 +249,11 @@ window.addEventListener('focus', () => (focused = true));
 
 // ---------------------------------------------------------------- menu + tray
 
-async function openChat(pet: Pet) {
+async function openChat(pet: Pet, context?: string) {
   const win = await Window.getByLabel('chat');
   await win?.show();
   await win?.setFocus();
-  void emit(CHAT_TARGET_EVENT, { key: pet.key, label: pet.label, species: pet.type.label });
+  void emit(CHAT_TARGET_EVENT, { key: pet.key, label: pet.label, species: pet.type.label, context });
 }
 
 // The chat window tells us when "its" pet is thinking or has answered, so the pet reacts on screen.
@@ -275,6 +276,8 @@ async function openSettings() {
 }
 
 const menuActions = (pet?: Pet) => ({
+  clippy: settings.clippy,
+  toggleClippy: () => updateSettings({ clippy: !settings.clippy }),
   companion: pet && pet === companionPet && companion && stageOf(companion) !== 'egg' ? companionMenu(companion, pet) : undefined,
   companionMode: settings.companionMode,
   toggleCompanionMode: () => updateSettings({ companionMode: !settings.companionMode }),
@@ -404,6 +407,10 @@ canvas.addEventListener('dblclick', e => {
 });
 
 function poke(pet: Pet) {
+  if (offer && offer.pet === pet && Date.now() < offer.until) { // it just offered help: this click is the answer
+    void showOffer(offer);
+    return;
+  }
   if (pet.state === 'sleep') goIdle(pet, 'sit', 2);
   pet.squash = 0.6;
   emote(pet, '❗');
@@ -454,6 +461,75 @@ function wakeAll() {
   const greeter = world.pets[Math.floor(Math.random() * world.pets.length)];
   if (greeter) Object.assign(greeter, { tooltip: 'Welcome back!', tooltipTimer: 0, tooltipCooldown: 3 });
 }
+
+// ---------------------------------------------------------------- Clippy: tips and reminders
+// A pet comments on the app in front (only its name is known) and sends gentle reminders.
+
+type Offer = { pet: Pet, app: string, until: number };
+let offer: Offer | null = null;
+let lastApp = '';
+let lastSpokeAt = 0;
+let lastQuipAt = 0;
+const categoryQuipAt = new Map<string, number>();
+const reminderAt = new Map<string, number>(REMINDERS.map(r => [r.id, Date.now()]));
+
+// The companion speaks when there is one; otherwise any awake pet.
+function speaker(): Pet | null {
+  const awake = (p: Pet) => p.eggCompletion >= 1 && p.intent !== 'leave' && p.state !== 'sleep';
+  if (companionPet && world.pets.includes(companionPet) && awake(companionPet)) return companionPet;
+  const pets = world.pets.filter(awake);
+  return pets.length ? pets[Math.floor(Math.random() * pets.length)] : null;
+}
+
+function tell(pet: Pet, text: string, offerFor?: string) {
+  Object.assign(pet, { tooltip: text, tooltipTimer: 0, tooltipCooldown: 8 });
+  emote(pet, '💡');
+  lastSpokeAt = Date.now();
+  if (offerFor) offer = { pet, app: offerFor, until: Date.now() + 20_000 };
+}
+
+async function showOffer(o: Offer) {
+  offer = null;
+  const menu = await buildOfferMenu({
+    app: o.app,
+    chatReady: settings.aiEnabled,
+    chat: () => (settings.aiEnabled
+      ? void openChat(o.pet, `The user is currently using ${o.app}. You just offered to help them with it.`)
+      : void openSettings()),
+    mute: () => updateSettings({ clippyMuted: [...settings.clippyMuted, o.app] }),
+  });
+  await menu.popup();
+}
+
+async function clippyTick() {
+  if (!settings.clippy || paused || asleep || performance.now() - lastActivity > 60_000) return; // only while you are at it
+  const now = Date.now();
+  const app = await invoke<string | null>('frontmost_app').catch(() => null);
+  const category = app ? categoryOf(app) : null;
+  if (category === 'call' || now - lastSpokeAt < 10_000) return; // never interrupt a call or talk over ourselves
+
+  if (settings.clippyReminders) {
+    const due = REMINDERS.find(r => now - (reminderAt.get(r.id) ?? now) >= r.everyMinutes * 60_000);
+    const pet = due && speaker();
+    if (due && pet) {
+      reminderAt.set(due.id, now);
+      tell(pet, due.text);
+      return;
+    }
+  }
+
+  if (!app || app === lastApp) return;
+  lastApp = app;
+  if (!category || settings.clippyMuted.includes(app)) return;
+  if (now - lastQuipAt < 4 * 60_000 || now - (categoryQuipAt.get(category) ?? 0) < 15 * 60_000) return;
+  const pet = speaker();
+  const quip = pickQuip(category);
+  if (!pet || !quip) return;
+  lastQuipAt = now;
+  categoryQuipAt.set(category, now);
+  tell(pet, quip.text, quip.offer ? app : undefined);
+}
+setInterval(() => void clippyTick(), 4000);
 
 // ---------------------------------------------------------------- companion (Tamagotchi)
 

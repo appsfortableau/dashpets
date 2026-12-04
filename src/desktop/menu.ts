@@ -15,7 +15,20 @@ export type CompanionMenu = {
   toggleSleep: () => void,
 }
 
+// The little menu that opens when you click a pet that just offered help.
+export async function buildOfferMenu(o: { app: string, chat: () => void, chatReady: boolean, mute: () => void }): Promise<Menu> {
+  return Menu.new({
+    items: [
+      await MenuItem.new({ text: o.chatReady ? '💬 Yes, let\'s chat about it' : '💬 Yes (set up AI chat in Settings first)', action: o.chat }),
+      await MenuItem.new({ text: 'Not now' }),
+      await MenuItem.new({ text: `🔇 Stop tips for ${o.app}`, action: o.mute }),
+    ],
+  });
+}
+
 export type MenuActions = {
+  clippy: boolean,
+  toggleClippy: () => void,
   companion?: CompanionMenu,
   companionMode: boolean,
   toggleCompanionMode: () => void,
@@ -103,6 +116,7 @@ export async function buildMenu(a: MenuActions): Promise<Menu> {
       await CheckMenuItem.new({ text: 'Follow cursor', checked: a.following, action: a.toggleFollow }),
       musicMenu,
       await CheckMenuItem.new({ text: 'Discode mode ⚡', checked: a.monster, action: a.toggleMonster }),
+      await CheckMenuItem.new({ text: '💡 Helpful tips', checked: a.clippy, action: a.toggleClippy }),
       await CheckMenuItem.new({ text: '🐣 Companion mode', checked: a.companionMode, action: a.toggleCompanionMode }),
       await CheckMenuItem.new({ text: 'Paused', checked: a.paused, action: a.togglePause }),
       await separator(),
