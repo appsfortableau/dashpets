@@ -9,7 +9,7 @@ The response holds the worldwide numbers for the badge.
 ```bash
 npm install
 npm run dev      # http://localhost:8787, DashPets dev already points here (.env.development)
-npm run deploy   # then set VITE_COMMUNITY_URL to the Worker URL in ../.env.production and rebuild DashPets
+npm run deploy   # or push: Cloudflare Workers Builds deploys worker/ from this repo
 ```
 
 Allowed origins are in `ORIGINS` in `src/index.ts`.
