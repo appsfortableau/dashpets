@@ -27,3 +27,4 @@ promo/out/
 # Tauri
 src-tauri/target
 src-tauri/gen
+__pycache__/
