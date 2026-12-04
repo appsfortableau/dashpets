@@ -59,7 +59,7 @@ Our website: [https://appsfortableau.com/](https://appsfortableau.infotopics.com
 
 Does DashPets take my data?
 
-* No, everything runs on the computer of the client, you can turn off your WIFI and keep interacting with the Viz Extension. Infotopics | Apps for Tableau is a trusted company having over 600 clients world-wide using our products for over 5 years.
+* No, everything runs on the computer of the client, you can turn off your WIFI and keep interacting with the Viz Extension. The optional Worldwide counter is off by default. If you switch it on, DashPets shares only how many pets are on screen and how often people played with them (treats, balls, tricks). It never sends names, values, fields or anything about your workbook. Infotopics | Apps for Tableau is a trusted company having over 600 clients world-wide using our products for over 5 years.
 
 Do I keep my own pet?
 
