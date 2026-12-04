@@ -151,6 +151,10 @@ function updatePet(pet: Pet, dt: number, centroids: Map<string, Vec2>) {
   }
   if (pet.intent === 'fetch') pet.goal = world.pointer ? { ...world.pointer } : { x: width / 2, y: height }
   if (pet.intent === 'laser') pet.goal = { ...world.pointer! }
+  if (pet.intent === 'follow') {
+    if (world.pointer) pet.goal = followGoal(pet, world.pointer)
+    else goIdle(pet, 'sit', 1)
+  }
   if (pet.intent === 'treat') {
     const treat = nearest(pet, world.treats)
     if (treat) pet.goal = { x: treat.x, y: treat.y }
@@ -175,7 +179,7 @@ function updatePet(pet: Pet, dt: number, centroids: Map<string, Vec2>) {
       arrive(pet)
     } else {
       desired = { x: dx / d, y: dy / d }
-      const urgent = pet.intent === 'chase' || pet.intent === 'laser' || pet.intent === 'treat' || pet.intent === 'leave'
+      const urgent = pet.intent === 'chase' || pet.intent === 'laser' || pet.intent === 'treat' || pet.intent === 'leave' || (pet.intent === 'follow' && d > 220)
       speedMul = urgent ? 2.6 : 1
       setStateQuiet(pet, urgent ? 'run' : 'walk')
     }
@@ -287,6 +291,10 @@ function arrive(pet: Pet) {
       goIdle(pet, 'sit', 3)
       break
     }
+    case 'follow':
+      if (world.pointer) pet.facing = world.pointer.x >= pet.position.x ? 1 : -1
+      setStateQuiet(pet, 'sit')
+      break
     case 'bed': goIdle(pet, 'sleep'); break
     case 'enter': goIdle(pet, 'walk'); break
     case 'laser':
@@ -295,6 +303,14 @@ function arrive(pet: Pet) {
       break
     // 'leave' is removed by the main loop once off-screen.
   }
+}
+
+// Followers hold a slot around the cursor, a little away from it so they never sit under the pointer.
+function followGoal(pet: Pet, pointer: Vec2): Vec2 {
+  const followers = world.pets.filter(p => p.intent === 'follow')
+  const angle = (followers.indexOf(pet) / Math.max(1, followers.length)) * Math.PI * 2
+  const radius = 70 + pet.dimensions.x * 0.5
+  return { x: pointer.x + Math.cos(angle) * radius, y: pointer.y + Math.sin(angle) * radius * 0.6 }
 }
 
 function separate(pet: Pet, desired: Vec2) {

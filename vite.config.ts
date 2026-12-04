@@ -8,6 +8,8 @@ export default defineConfig({
       input: {
         main: './index.html', // Main HTML file
         config: './config.html', // Additional HTML file
+        desktop: './desktop.html', // Tauri desktop pets
+        settings: './settings.html', // Tauri desktop settings window
       },
     },
   },

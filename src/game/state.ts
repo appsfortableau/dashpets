@@ -28,6 +28,8 @@ export const world = {
   sizeMeasure: '',
   targetMeasure: '',
   focusKey: null as string | null,
+  // Desktop pets: no scenery, the page behind the canvas is the user's screen.
+  transparent: false,
 }
 
 export const BALL = { damping: 0.8, gravity: 1800, friction: 0.7 } as const

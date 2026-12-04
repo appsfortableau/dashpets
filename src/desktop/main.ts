@@ -1,0 +1,213 @@
+// Desktop pets: a transparent, click-through window. Rust polls the global cursor and emits "cursor";
+// we hit-test the pets and only catch the mouse while it is over one.
+import '../styles/app.css';
+import '@/utils/primitives';
+import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+import { defaultWindowIcon } from '@tauri-apps/api/app';
+import { TrayIcon } from '@tauri-apps/api/tray';
+import { Window, getCurrentWindow } from '@tauri-apps/api/window';
+import { Egg, families, petTypes } from '@/petTypes';
+import { PetState, Pet, Vec2 } from '@/types/pet';
+import { world, hitTest, groundY, rand } from '@/game/state';
+import { updatePets, goIdle } from '@/game/pets';
+import { drawFrame } from '@/game/draw';
+import { spawn, updateParticles } from '@/game/effects';
+import { buildMenu } from './menu';
+import { SETTINGS_EVENT, loadSettings, saveSettings } from './settings';
+
+const canvas = document.getElementById('gameCanvas') as HTMLCanvasElement;
+world.canvas = canvas;
+world.ctx = canvas.getContext('2d')!;
+world.transparent = true;
+world.settings.sceneSettings.theme = 'plain';
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  world.ctx.imageSmoothingEnabled = false;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// ---------------------------------------------------------------- pets
+
+const imageCache: Record<string, HTMLImageElement> = {};
+function loadImage(asset: string, src: string) {
+  const path = `assets/${asset}/${src}`;
+  return (imageCache[path] ??= Object.assign(new Image(), { src: path }));
+}
+
+let petCounter = 0;
+function createPet(typeKey: string): Pet {
+  const type = petTypes[typeKey] ?? Egg;
+  const images = Object.fromEntries(
+    Object.entries(type.sprites).map(([state, list]) => [state, list.map(src => loadImage(type.asset, src))])
+  ) as Record<PetState, HTMLImageElement[]>;
+  const pet = {
+    key: `${typeKey}#${++petCounter}`, label: type.label, tupleId: 0, dataPoint: {}, group: '',
+    typeKey, type, images, currentImage: images.walk[0],
+    position: { x: rand(60, canvas.width - 60), y: groundY() }, velocity: { x: 0, y: 0 },
+    dimensions: { x: 0, y: 0 },
+    facing: Math.random() < 0.5 ? 1 : -1, wanderAngle: rand(0, Math.PI * 2),
+    state: 'walk', stateTime: 0, stateDuration: rand(1, 4), intent: 'idle', goal: null,
+    animationFrame: 0, animationTimer: 0, bobPhase: rand(0, 10),
+    hover: false, selected: false, eggCompletion: 1, sizeScalar: 0.5, mood: 0,
+    dragged: false, airborne: false, fallVelocity: { x: 0, y: 0 }, tilt: 0, squash: 0, trick: null,
+    carryingBall: false, lastGreet: world.time + rand(0, 15), stroke: { lastX: 0, dir: 0, changes: 0, t: 0 },
+    tooltip: '', tooltipTimer: 0, tooltipCooldown: rand(3, 15), emote: null,
+  } as Pet;
+  sizePet(pet);
+  return pet;
+}
+
+function sizePet(pet: Pet) {
+  const size = settings.petSize;
+  pet.dimensions = { x: size * pet.type.aspectRatio.x, y: size * pet.type.aspectRatio.y };
+}
+
+function saveRoster() {
+  saveSettings({ ...loadSettings(), roster: world.pets.map(p => p.typeKey) });
+}
+
+function addPet(family: string) {
+  const variants = families[family].variants;
+  const pet = createPet(variants[Math.floor(Math.random() * variants.length)]);
+  world.pets.push(pet);
+  spawn('dust', pet.position.x, pet.position.y, 8);
+  saveRoster();
+}
+
+function removePet(pet: Pet) {
+  spawn('dust', pet.position.x, pet.position.y - pet.dimensions.y / 2, 10);
+  world.pets = world.pets.filter(p => p !== pet);
+  saveRoster();
+}
+
+// ---------------------------------------------------------------- settings
+
+let settings = loadSettings();
+function applySettings() {
+  settings = loadSettings();
+  world.settings.behaviorSettings.energy = settings.energy;
+  world.settings.behaviorSettings.enableSound = settings.sound;
+  world.settings.displaySettings.enableTooltips = settings.tooltips;
+  world.settings.displaySettings.petSizePixels = settings.petSize;
+  world.pets.forEach(sizePet);
+}
+applySettings();
+listen(SETTINGS_EVENT, applySettings);
+world.pets = settings.roster.map(createPet);
+
+// ---------------------------------------------------------------- modes
+
+let paused = false;
+let following = false;
+
+function setFollowing(on: boolean) {
+  following = on;
+  world.settings.displaySettings.enableYAxis = on; // followers roam the whole screen
+  if (on) return;
+  for (const pet of world.pets) {
+    if (pet.intent !== 'follow') continue;
+    goIdle(pet, 'walk');
+    pet.airborne = true; // fall back down to the ground line
+  }
+}
+
+// ---------------------------------------------------------------- menu + tray
+
+async function openSettings() {
+  const win = await Window.getByLabel('settings');
+  await win?.show();
+  await win?.setFocus();
+}
+
+const menuActions = (pet?: Pet) => ({
+  add: addPet,
+  remove: pet ? { label: pet.label, run: () => removePet(pet) } : undefined,
+  following,
+  toggleFollow: () => { setFollowing(!following); void refreshTray(); },
+  paused,
+  togglePause: () => { paused = !paused; void refreshTray(); },
+  openSettings,
+  quit: () => void invoke('quit'),
+});
+
+let tray: TrayIcon | null = null;
+async function refreshTray() {
+  await tray?.setMenu(await buildMenu(menuActions()));
+}
+(async () => {
+  tray = await TrayIcon.new({
+    icon: (await defaultWindowIcon()) ?? undefined,
+    tooltip: 'DashPets',
+    menu: await buildMenu(menuActions()),
+    showMenuOnLeftClick: true,
+  });
+})();
+
+canvas.addEventListener('contextmenu', async e => {
+  e.preventDefault();
+  const pet = hitTest({ x: e.clientX, y: e.clientY }) ?? undefined;
+  await (await buildMenu(menuActions(pet))).popup();
+});
+
+// ---------------------------------------------------------------- click-through + drag
+
+const win = getCurrentWindow();
+let ignoring = true;
+let dragging: Pet | null = null;
+function setIgnore(ignore: boolean) {
+  if (ignore === ignoring) return;
+  ignoring = ignore;
+  win.setIgnoreCursorEvents(ignore);
+}
+
+listen<Vec2>('cursor', ({ payload: p }) => {
+  world.pointer = p;
+  if (dragging) return; // keep the mouse while holding a pet
+  const pet = hitTest(p);
+  world.pets.forEach(x => (x.hover = x === pet));
+  setIgnore(!pet);
+});
+
+// Minimal drag; the full pointer logic (tricks, petting, treats) moves into a shared module next.
+canvas.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  const pet = hitTest({ x: e.clientX, y: e.clientY });
+  if (!pet) return;
+  dragging = pet;
+  pet.dragged = true;
+  pet.intent = 'idle';
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  dragging.position = { x: e.clientX, y: e.clientY + dragging.dimensions.y * 0.85 };
+});
+canvas.addEventListener('pointerup', () => {
+  if (!dragging) return;
+  dragging.dragged = false;
+  dragging.airborne = true;
+  dragging = null;
+});
+
+// ---------------------------------------------------------------- loop
+
+let last = performance.now();
+function loop(now: number) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (!paused) {
+    world.time += dt;
+    if (following) {
+      for (const pet of world.pets) if (pet.intent === 'idle' && !pet.dragged && !pet.airborne) pet.intent = 'follow';
+    }
+    updatePets(dt);
+    updateParticles(dt);
+  }
+  drawFrame();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);

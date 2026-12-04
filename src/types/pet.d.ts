@@ -28,7 +28,7 @@ export type DataPointValue = { value: (boolean | string | number), formattedValu
 export type DataPoint = Record<string, DataPointValue>
 
 // What the pet is currently trying to do. 'idle' = free roaming via the state machine.
-export type Intent = 'idle' | 'chase' | 'fetch' | 'treat' | 'bed' | 'greet' | 'laser' | 'enter' | 'leave'
+export type Intent = 'idle' | 'chase' | 'fetch' | 'treat' | 'bed' | 'greet' | 'laser' | 'enter' | 'leave' | 'follow'
 
 export type Pet = {
   key: string,

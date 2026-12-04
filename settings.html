@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>DashPets Settings</title>
+    <style>
+      @font-face { font-family: 'Monocraft'; src: url('/assets/fonts/monocraft.otf') format('opentype'); }
+      body { font: 12px 'Monocraft', monospace; margin: 0; padding: 20px; color: #222; background: #fff; }
+      h1 { font-size: 16px; margin: 0 0 16px; }
+      label { display: block; margin: 14px 0 4px; }
+      label span { float: right; color: #ff0079; }
+      input[type=range] { width: 100%; accent-color: #ff0079; }
+      .check { display: flex; align-items: center; gap: 8px; margin: 12px 0; }
+      .check input { accent-color: #ff0079; }
+    </style>
+  </head>
+  <body>
+    <h1>DashPets</h1>
+    <label>Pet size <span id="sizeValue"></span></label>
+    <input id="petSize" type="range" min="40" max="200" step="5" />
+    <label>Energy <span id="energyValue"></span></label>
+    <input id="energy" type="range" min="0.5" max="2" step="0.1" />
+    <div class="check"><input id="tooltips" type="checkbox" /><label for="tooltips" style="margin:0">Speech balloons</label></div>
+    <div class="check"><input id="sound" type="checkbox" /><label for="sound" style="margin:0">Sound</label></div>
+    <script type="module" src="/src/desktop/settings-page.ts"></script>
+  </body>
+</html>

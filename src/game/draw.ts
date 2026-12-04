@@ -7,8 +7,8 @@ const HEART = ['01010', '11111', '11111', '01110', '00100']
 export function drawFrame() {
   const { ctx, canvas } = world
   ctx.clearRect(0, 0, canvas.width, canvas.height)
-  drawScene()
-  if (world.settings.sceneSettings.showProps) drawProps()
+  if (!world.transparent) drawScene()
+  if (!world.transparent && world.settings.sceneSettings.showProps) drawProps()
   world.treats.forEach(t => drawTreat(t.x, t.y))
 
   const pets = freeRoam() ? [...world.pets].sort((a, b) => a.position.y - b.position.y) : world.pets

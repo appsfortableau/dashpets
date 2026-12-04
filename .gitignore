@@ -23,3 +23,7 @@ dist-ssr
 *.sln
 *.sw?
 promo/out/
+
+# Tauri
+src-tauri/target
+src-tauri/gen
