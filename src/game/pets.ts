@@ -71,6 +71,19 @@ export function petPetted(pet: Pet) {
   if (!isEgg(pet)) goIdle(pet, 'sit', 3)
 }
 
+// Desktop game mode: the keyboard steers this pet instead of its own wandering.
+export function takeControl(pet: Pet) {
+  pet.intent = 'player'
+  pet.goal = null
+  pet.carryingBall = false
+  setState(pet, 'sit', 9999)
+  emote(pet, '🎮')
+}
+
+export function releaseControl(pet: Pet) {
+  goIdle(pet, 'walk')
+}
+
 export function doTrick(pet: Pet) {
   count('trick')
   if (isEgg(pet)) {
@@ -130,7 +143,7 @@ function updatePet(pet: Pet, dt: number, centroids: Map<string, Vec2>) {
       pet.squash = 1
       spawn('dust', pet.position.x, pet.position.y, 6)
       play('boing')
-      if (!isEgg(pet)) goIdle(pet, 'sit', 1.5)
+      if (!isEgg(pet) && pet.intent !== 'player') goIdle(pet, 'sit', 1.5)
     }
     return
   }
@@ -175,7 +188,13 @@ function updatePet(pet: Pet, dt: number, centroids: Map<string, Vec2>) {
   let speedMul = 0
   const goal = pet.goal
 
-  if (goal && pet.intent !== 'idle' && pet.intent !== 'greet') {
+  if (pet.intent === 'player') {
+    const c = world.controls
+    desired = { x: Number(c.right) - Number(c.left), y: roam ? Number(c.down) - Number(c.up) : 0 }
+    const moving = desired.x !== 0 || desired.y !== 0
+    speedMul = moving ? (c.run ? 5.5 : 3) : 0
+    setStateQuiet(pet, moving ? (c.run ? 'run' : 'walk') : 'sit')
+  } else if (goal && pet.intent !== 'idle' && pet.intent !== 'greet') {
     const dx = goal.x - pet.position.x
     const dy = roam ? goal.y - pet.position.y : 0
     const d = Math.hypot(dx, dy)
@@ -212,7 +231,9 @@ function updatePet(pet: Pet, dt: number, centroids: Map<string, Vec2>) {
     }
   }
 
-  if (speedMul > 0) separate(pet, desired)
+  if (pet.intent === 'player') {
+    // the player isn't pushed around by the others
+  } else if (speedMul > 0) separate(pet, desired)
   else if (pet.state !== 'sleep' && pet.intent !== 'greet' && !pet.hover) {
     // Resting pets shuffle apart instead of standing on top of each other.
     separate(pet, desired)
@@ -237,7 +258,7 @@ function updatePet(pet: Pet, dt: number, centroids: Map<string, Vec2>) {
   pet.position.y += pet.velocity.y * dt
 
   if (Math.abs(pet.velocity.x) > 8) pet.facing = pet.velocity.x > 0 ? 1 : -1
-  if (pet.hover && world.pointer) pet.facing = world.pointer.x >= pet.position.x ? 1 : -1
+  if (pet.hover && world.pointer && pet.intent !== 'player') pet.facing = world.pointer.x >= pet.position.x ? 1 : -1
   if (pet.state === 'run' && Math.abs(pet.velocity.x) > 60 && Math.random() < dt * 6) spawn('dust', pet.position.x - pet.facing * pet.dimensions.x * 0.3, pet.position.y)
 
   // Hard bounds (leaving/entering pets may be off-screen).

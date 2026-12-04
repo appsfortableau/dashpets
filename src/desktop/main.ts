@@ -10,12 +10,13 @@ import { Window, getCurrentWindow } from '@tauri-apps/api/window';
 import { Egg, families, petTypes } from '@/petTypes';
 import { PetState, Pet, Vec2 } from '@/types/pet';
 import { world, hitTest, groundY, freeRoam, rand } from '@/game/state';
-import { updatePets, goIdle, emote, doTrick } from '@/game/pets';
+import { updatePets, goIdle, emote, doTrick, takeControl, releaseControl } from '@/game/pets';
 import { drawFrame } from '@/game/draw';
-import { spawn, updateParticles } from '@/game/effects';
+import { spawn, updateParticles, play } from '@/game/effects';
 import { buildMenu } from './menu';
 import { SETTINGS_EVENT, loadSettings, saveSettings } from './settings';
 import { drawDisco } from './disco';
+import { drawPlayerHighlight } from './highlight';
 import { resolveTypeKey, scenarios } from './scenarios';
 import { resumeMusic, setMusicTempo, setMusicTrack, setMusicVolume, startMusic, stopMusic } from './music';
 
@@ -89,6 +90,7 @@ function applyScenario(id: string) {
   const typeKeys = scenario.pets(world.pets.map(p => p.typeKey)).map(resolveTypeKey);
   for (const pet of world.pets) spawn('dust', pet.position.x, pet.position.y - pet.dimensions.y / 2, 8);
   dragging = null;
+  stopPlay();
   world.settings.sceneSettings.theme = scenario.theme;
   world.pets = typeKeys.map(createPet);
   for (const pet of world.pets) spawn('dust', pet.position.x, pet.position.y - pet.dimensions.y / 2, 8);
@@ -97,6 +99,7 @@ function applyScenario(id: string) {
 
 function removePet(pet: Pet) {
   spawn('dust', pet.position.x, pet.position.y - pet.dimensions.y / 2, 10);
+  if (pet === player) stopPlay();
   world.pets = world.pets.filter(p => p !== pet);
   saveRoster();
 }
@@ -132,16 +135,91 @@ world.pets = settings.roster.map(createPet);
 
 let paused = false;
 let following = false;
-function setFollowing(on: boolean) {
-  following = on;
-  world.settings.displaySettings.enableYAxis = on; // followers roam the whole screen
-  if (on) return;
-  for (const pet of world.pets) {
-    if (pet.intent !== 'follow') continue;
-    goIdle(pet, 'walk');
-    pet.airborne = true; // fall back down to the ground line
+// Followers and the player use the whole screen height; otherwise pets stand on the ground line.
+const roaming = () => following || player !== null;
+function syncRoam() {
+  const was = world.settings.displaySettings.enableYAxis;
+  world.settings.displaySettings.enableYAxis = roaming();
+  if (was && !roaming()) {
+    for (const pet of world.pets) if (pet.intent !== 'player') pet.airborne = true; // fall back to the ground line
   }
 }
+
+function setFollowing(on: boolean) {
+  following = on;
+  if (!on) for (const pet of world.pets) if (pet.intent === 'follow') goIdle(pet, 'walk');
+  syncRoam();
+}
+
+// ---------------------------------------------------------------- game mode
+
+let player: Pet | null = null;
+let focused = true; // does the window have the keyboard?
+
+function clearControls() {
+  Object.assign(world.controls, { left: false, right: false, up: false, down: false, run: false });
+}
+
+function startPlay(pet: Pet) {
+  if (player) releaseControl(player);
+  player = pet;
+  world.playerKey = pet.key;
+  takeControl(pet);
+  clearControls();
+  syncRoam();
+  focused = true;
+  void win.setFocus(); // the window is click-through and has no Dock icon, so ask for the keyboard
+  window.focus();
+}
+
+function stopPlay() {
+  if (!player) return;
+  releaseControl(player);
+  player = null;
+  world.playerKey = null;
+  clearControls();
+  syncRoam();
+}
+
+const SOUNDS: Record<string, string> = { dog: 'Woof!', cat: 'Meow!', vizzy: 'Vizzy!', fish: 'Blub!', rat: 'Squeak!', guineapig: 'Wheek!', shark: '...' };
+const DIRECTIONS: Record<string, 'left' | 'right' | 'up' | 'down'> = {
+  ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down',
+};
+
+window.addEventListener('keydown', e => {
+  if (!player) return;
+  const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  world.controls.run = e.shiftKey;
+  if (key === 'Escape') {
+    stopPlay();
+    void refreshTray();
+  } else if (DIRECTIONS[key]) {
+    world.controls[DIRECTIONS[key]] = true;
+  } else if (key === ' ' && !e.repeat) {
+    if (!player.trick) player.trick = { kind: 'jump', t: 0 };
+    play('boing');
+  } else if (key === 't' && !e.repeat) {
+    doTrick(player);
+  } else if (key === 'b' && !e.repeat) {
+    player.tooltip = SOUNDS[player.type.family] ?? 'Hi!';
+    player.tooltipTimer = 0;
+    player.tooltipCooldown = 1.5;
+    emote(player, '💬');
+  } else {
+    return;
+  }
+  e.preventDefault();
+});
+window.addEventListener('keyup', e => {
+  const dir = DIRECTIONS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  if (dir) world.controls[dir] = false;
+  world.controls.run = e.shiftKey;
+});
+window.addEventListener('blur', () => {
+  focused = false;
+  clearControls(); // keys released while we weren't looking would stay stuck
+});
+window.addEventListener('focus', () => (focused = true));
 
 // ---------------------------------------------------------------- menu + tray
 
@@ -175,6 +253,9 @@ const menuActions = (pet?: Pet) => ({
     applySettings();
     void refreshTray();
   },
+  playing: player !== null,
+  play: pet && pet !== player ? { label: pet.label, run: () => startPlay(pet) } : undefined,
+  stopPlay: player ? () => { stopPlay(); void refreshTray(); } : undefined,
   paused,
   togglePause: () => { paused = !paused; void refreshTray(); },
   openSettings,
@@ -227,7 +308,8 @@ canvas.addEventListener('pointerdown', e => {
   if (!pet) return;
   dragging = pet;
   pet.dragged = true;
-  pet.intent = 'idle';
+  if (pet === player) void win.setFocus(); // clicking your pet takes the keyboard back
+  else pet.intent = 'idle';
   canvas.setPointerCapture(e.pointerId);
 });
 canvas.addEventListener('pointermove', e => {
@@ -261,6 +343,7 @@ function loop(now: number) {
   }
   drawFrame();
   if (settings.monster && !paused) drawDisco();
+  if (player) drawPlayerHighlight(player, focused);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

@@ -30,6 +30,9 @@ export const world = {
   focusKey: null as string | null,
   // Desktop pets: no scenery, the page behind the canvas is the user's screen.
   transparent: false,
+  // Desktop game mode: the pet with this key is steered with the keyboard.
+  playerKey: null as string | null,
+  controls: { left: false, right: false, up: false, down: false, run: false },
 }
 
 export const BALL = { damping: 0.8, gravity: 1800, friction: 0.7 } as const

@@ -394,7 +394,7 @@ function drawOverlay(pet: Pet) {
   }
   if (world.settings.behaviorSettings.enableMood && pet.mood < -0.75 && !isEgg(pet)) drawRainCloud(pet)
 
-  let top = b.y - 8
+  let top = b.y - 8 - (pet.key === world.playerKey ? 30 : 0) // room for the player marker
   if (world.settings.displaySettings.showNames || pet.hover || focused) {
     ctx.font = '10px Monocraft'; ctx.textAlign = 'center'
     ctx.fillStyle = 'rgba(255,255,255,0.8)'

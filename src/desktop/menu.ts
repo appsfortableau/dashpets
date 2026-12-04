@@ -7,6 +7,9 @@ export type MenuActions = {
   add: (family: string) => void,
   remove?: { label: string, run: () => void },
   scenario: (id: string) => void,
+  playing: boolean,
+  play?: { label: string, run: () => void },
+  stopPlay?: () => void,
   following: boolean,
   toggleFollow: () => void,
   music: boolean,
@@ -54,6 +57,8 @@ export async function buildMenu(a: MenuActions): Promise<Menu> {
     items: [
       add,
       ...(a.remove ? [await MenuItem.new({ text: `Remove ${a.remove.label}`, action: a.remove.run })] : []),
+      ...(a.play ? [await MenuItem.new({ text: `🎮 Play as ${a.play.label}`, action: a.play.run })] : []),
+      ...(a.stopPlay ? [await MenuItem.new({ text: '🎮 Stop playing (Esc)', action: a.stopPlay })] : []),
       scenarioMenu,
       await separator(),
       await CheckMenuItem.new({ text: 'Follow cursor', checked: a.following, action: a.toggleFollow }),
