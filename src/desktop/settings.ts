@@ -7,6 +7,10 @@ export type DesktopSettings = {
   energy: number,
   tooltips: boolean,
   sound: boolean,
+  monster: boolean,
+  music: boolean,
+  track: string,
+  musicVolume: number,
   roster: string[],
   scene: Theme,
 }
@@ -14,7 +18,7 @@ export type DesktopSettings = {
 export const SETTINGS_EVENT = 'settings-changed';
 
 const KEY = 'dashpets.desktop';
-const DEFAULTS: DesktopSettings = { petSize: 75, energy: 1, tooltips: true, sound: false, roster: ['dog'], scene: 'plain' };
+const DEFAULTS: DesktopSettings = { petSize: 75, energy: 1, tooltips: true, sound: false, monster: false, music: false, track: 'adventure', musicVolume: 0.5, roster: ['dog'], scene: 'plain' };
 
 export function loadSettings(): DesktopSettings {
   try {

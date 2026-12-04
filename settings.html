@@ -19,8 +19,12 @@
     <label>Pet size <span id="sizeValue"></span></label>
     <input id="petSize" type="range" min="40" max="200" step="5" />
     <label>Energy <span id="energyValue"></span></label>
-    <input id="energy" type="range" min="0.5" max="2" step="0.1" />
+    <input id="energy" type="range" min="0.5" max="4" step="0.1" />
     <div class="check"><input id="tooltips" type="checkbox" /><label for="tooltips" style="margin:0">Speech balloons</label></div>
+    <div class="check"><input id="monster" type="checkbox" /><label for="monster" style="margin:0">Monster infuse mode ⚡ (10x energy + disco)</label></div>
+    <div class="check"><input id="music" type="checkbox" /><label for="music" style="margin:0">8-bit music 🎵</label></div>
+    <label>Music volume <span id="musicVolumeValue"></span></label>
+    <input id="musicVolume" type="range" min="0" max="1" step="0.05" />
     <div class="check"><input id="sound" type="checkbox" /><label for="sound" style="margin:0">Sound</label></div>
     <script type="module" src="/src/desktop/settings-page.ts"></script>
   </body>

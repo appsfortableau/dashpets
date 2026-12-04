@@ -419,19 +419,21 @@ function drawOverlay(pet: Pet) {
 
 function drawBubble(text: string, cx: number, bottom: number) {
   const { ctx, canvas } = world
-  ctx.font = '10px Monocraft'
+  // Balloons grow with bigger pets; smaller pets keep the readable default.
+  const k = Math.max(1, world.settings.displaySettings.petSizePixels / 75)
+  ctx.font = `${10 * k}px Monocraft`
   const tw = ctx.measureText(text).width
-  const bw = tw + 20, bh = 20
+  const bw = tw + 20 * k, bh = 20 * k
   const x = Math.min(Math.max(cx - bw / 2, 2), canvas.width - bw - 2)
-  const y = Math.max(bottom - bh - 6, 2)
+  const y = Math.max(bottom - bh - 6 * k, 2)
   ctx.fillStyle = 'black'
-  ctx.fillRect(x - 2, y - 2, bw + 4, bh + 4)
-  ctx.fillRect(cx - 4, y + bh, 8, 6)
+  ctx.fillRect(x - 2 * k, y - 2 * k, bw + 4 * k, bh + 4 * k)
+  ctx.fillRect(cx - 4 * k, y + bh, 8 * k, 6 * k)
   ctx.fillStyle = 'white'
   ctx.fillRect(x, y, bw, bh)
-  ctx.fillRect(cx - 2, y + bh, 4, 4)
+  ctx.fillRect(cx - 2 * k, y + bh, 4 * k, 4 * k)
   ctx.fillStyle = 'black'
-  ctx.fillText(text, x + 10, y + 14)
+  ctx.fillText(text, x + 10 * k, y + 14 * k)
 }
 
 function drawRainCloud(pet: Pet) {

@@ -10,12 +10,14 @@ import { Window, getCurrentWindow } from '@tauri-apps/api/window';
 import { Egg, families, petTypes } from '@/petTypes';
 import { PetState, Pet, Vec2 } from '@/types/pet';
 import { world, hitTest, groundY, freeRoam, rand } from '@/game/state';
-import { updatePets, goIdle } from '@/game/pets';
+import { updatePets, goIdle, emote, doTrick } from '@/game/pets';
 import { drawFrame } from '@/game/draw';
 import { spawn, updateParticles } from '@/game/effects';
 import { buildMenu } from './menu';
 import { SETTINGS_EVENT, loadSettings, saveSettings } from './settings';
+import { drawDisco } from './disco';
 import { resolveTypeKey, scenarios } from './scenarios';
+import { resumeMusic, setMusicTempo, setMusicTrack, setMusicVolume, startMusic, stopMusic } from './music';
 
 const canvas = document.getElementById('gameCanvas') as HTMLCanvasElement;
 world.canvas = canvas;
@@ -101,17 +103,28 @@ function removePet(pet: Pet) {
 
 // ---------------------------------------------------------------- settings
 
+// Monster infuse mode: energy x10. A checkbox in the settings window and in the menu.
+const MONSTER_ENERGY = 10;
+let monsterShown = false;
+
 let settings = loadSettings();
 function applySettings() {
   settings = loadSettings();
-  world.settings.behaviorSettings.energy = settings.energy;
+  world.settings.behaviorSettings.energy = settings.energy * (settings.monster ? MONSTER_ENERGY : 1);
   world.settings.behaviorSettings.enableSound = settings.sound;
   world.settings.displaySettings.enableTooltips = settings.tooltips;
   world.settings.displaySettings.petSizePixels = settings.petSize;
   world.pets.forEach(sizePet);
+  if (settings.monster && !monsterShown) world.pets.forEach(pet => emote(pet, '⚡'));
+  monsterShown = settings.monster;
+
+  setMusicTrack(settings.track);
+  setMusicVolume(settings.musicVolume);
+  setMusicTempo(settings.monster ? 1.5 : 1); // monster infuse mode speeds the music up too
+  if (settings.music) startMusic(); else stopMusic();
 }
 applySettings();
-listen(SETTINGS_EVENT, applySettings);
+listen(SETTINGS_EVENT, () => { applySettings(); void refreshTray(); });
 world.settings.sceneSettings.theme = settings.scene;
 world.pets = settings.roster.map(createPet);
 
@@ -119,7 +132,6 @@ world.pets = settings.roster.map(createPet);
 
 let paused = false;
 let following = false;
-
 function setFollowing(on: boolean) {
   following = on;
   world.settings.displaySettings.enableYAxis = on; // followers roam the whole screen
@@ -145,6 +157,24 @@ const menuActions = (pet?: Pet) => ({
   remove: pet ? { label: pet.label, run: () => removePet(pet) } : undefined,
   following,
   toggleFollow: () => { setFollowing(!following); void refreshTray(); },
+  music: settings.music,
+  track: settings.track,
+  setTrack: (track: string) => {
+    saveSettings({ ...loadSettings(), track, music: true });
+    applySettings();
+    void refreshTray();
+  },
+  toggleMusic: () => {
+    saveSettings({ ...loadSettings(), music: !settings.music });
+    applySettings();
+    void refreshTray();
+  },
+  monster: settings.monster,
+  toggleMonster: () => {
+    saveSettings({ ...loadSettings(), monster: !settings.monster });
+    applySettings();
+    void refreshTray();
+  },
   paused,
   togglePause: () => { paused = !paused; void refreshTray(); },
   openSettings,
@@ -191,6 +221,7 @@ listen<Vec2>('cursor', ({ payload: p }) => {
 
 // Minimal drag; the full pointer logic (tricks, petting, treats) moves into a shared module next.
 canvas.addEventListener('pointerdown', e => {
+  resumeMusic();
   if (e.button !== 0) return;
   const pet = hitTest({ x: e.clientX, y: e.clientY });
   if (!pet) return;
@@ -221,10 +252,15 @@ function loop(now: number) {
     if (following) {
       for (const pet of world.pets) if (pet.intent === 'idle' && !pet.dragged && !pet.airborne) pet.intent = 'follow';
     }
+    // Disco: now and then someone busts a move.
+    if (settings.monster && world.pets.length > 0 && Math.random() < dt * 0.5) {
+      doTrick(world.pets[Math.floor(Math.random() * world.pets.length)]);
+    }
     updatePets(dt);
     updateParticles(dt);
   }
   drawFrame();
+  if (settings.monster && !paused) drawDisco();
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

@@ -367,8 +367,9 @@ function animate(pet: Pet, dt: number) {
     pet.currentImage = frames[Math.round(pet.eggCompletion * (frames.length - 1))]
     return
   }
-  pet.bobPhase += dt * (pet.state === 'run' ? 18 : 10) * Math.min(1, Math.abs(pet.velocity.x + pet.velocity.y) / 30)
-  pet.animationTimer += dt
+  const tempo = Math.min(3, Math.max(1, Math.sqrt(world.settings.behaviorSettings.energy)))
+  pet.bobPhase += dt * tempo * (pet.state === 'run' ? 18 : 10) * Math.min(1, Math.abs(pet.velocity.x + pet.velocity.y) / 30)
+  pet.animationTimer += dt * tempo
   const moving = pet.state === 'sit' || pet.state === 'sleep' || Math.hypot(pet.velocity.x, pet.velocity.y) > 5
   if (moving && pet.animationTimer > FRAME_DELAY[pet.state]) {
     pet.animationTimer = 0

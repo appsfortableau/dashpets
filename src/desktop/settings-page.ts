@@ -7,16 +7,23 @@ const petSize = el<HTMLInputElement>('petSize');
 const energy = el<HTMLInputElement>('energy');
 const tooltips = el<HTMLInputElement>('tooltips');
 const sound = el<HTMLInputElement>('sound');
+const monster = el<HTMLInputElement>('monster');
+const music = el<HTMLInputElement>('music');
+const musicVolume = el<HTMLInputElement>('musicVolume');
 
 const initial = loadSettings();
 petSize.value = String(initial.petSize);
 energy.value = String(initial.energy);
 tooltips.checked = initial.tooltips;
 sound.checked = initial.sound;
+monster.checked = initial.monster;
+music.checked = initial.music;
+musicVolume.value = String(initial.musicVolume);
 
 function show() {
   el('sizeValue').textContent = `${petSize.value}px`;
   el('energyValue').textContent = `${energy.value}x`;
+  el('musicVolumeValue').textContent = `${Math.round(Number(musicVolume.value) * 100)}%`;
 }
 show();
 
@@ -29,6 +36,9 @@ document.addEventListener('input', () => {
     energy: Number(energy.value),
     tooltips: tooltips.checked,
     sound: sound.checked,
+    monster: monster.checked,
+    music: music.checked,
+    musicVolume: Number(musicVolume.value),
   });
   void emit(SETTINGS_EVENT);
 });

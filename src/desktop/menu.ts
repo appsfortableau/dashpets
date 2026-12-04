@@ -1,6 +1,7 @@
 import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from '@tauri-apps/api/menu';
 import { SCENE_LABELS, families, petTypes } from '@/petTypes';
 import { scenarios } from './scenarios';
+import { tracks } from './music';
 
 export type MenuActions = {
   add: (family: string) => void,
@@ -8,6 +9,12 @@ export type MenuActions = {
   scenario: (id: string) => void,
   following: boolean,
   toggleFollow: () => void,
+  music: boolean,
+  track: string,
+  setTrack: (id: string) => void,
+  toggleMusic: () => void,
+  monster: boolean,
+  toggleMonster: () => void,
   paused: boolean,
   togglePause: () => void,
   openSettings: () => void,
@@ -34,6 +41,15 @@ export async function buildMenu(a: MenuActions): Promise<Menu> {
     items: await Promise.all(scenarios.map(s => MenuItem.new({ text: s.label, action: () => a.scenario(s.id) }))),
   });
 
+  const musicMenu = await Submenu.new({
+    text: '8-bit music 🎵',
+    items: [
+      await CheckMenuItem.new({ text: 'Music on', checked: a.music, action: a.toggleMusic }),
+      await separator(),
+      ...await Promise.all(tracks.map(t => CheckMenuItem.new({ text: t.label, checked: t.id === a.track, action: () => a.setTrack(t.id) }))),
+    ],
+  });
+
   return Menu.new({
     items: [
       add,
@@ -41,6 +57,8 @@ export async function buildMenu(a: MenuActions): Promise<Menu> {
       scenarioMenu,
       await separator(),
       await CheckMenuItem.new({ text: 'Follow cursor', checked: a.following, action: a.toggleFollow }),
+      musicMenu,
+      await CheckMenuItem.new({ text: 'Monster infuse mode ⚡', checked: a.monster, action: a.toggleMonster }),
       await CheckMenuItem.new({ text: 'Paused', checked: a.paused, action: a.togglePause }),
       await separator(),
       await MenuItem.new({ text: 'Settings…', action: a.openSettings }),
