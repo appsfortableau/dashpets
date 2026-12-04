@@ -12,6 +12,9 @@
       input[type=range] { width: 100%; accent-color: #ff0079; }
       .check { display: flex; align-items: center; gap: 8px; margin: 12px 0; }
       .check input { accent-color: #ff0079; }
+      h2 { font-size: 13px; margin: 22px 0 0; padding-top: 14px; border-top: 1px solid #ddd; }
+      input[type=text], input[type=password], select, textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 5px; border: 1px solid #bbb; }
+      .note { color: #777; font-size: 10px; line-height: 1.4; }
     </style>
   </head>
   <body>
@@ -28,6 +31,19 @@
     <div class="check"><input id="decor" type="checkbox" /><label for="decor" style="margin:0">Background decorations</label></div>
     <div class="check"><input id="sleepWhenIdle" type="checkbox" /><label for="sleepWhenIdle" style="margin:0">Sleep when idle (2 min)</label></div>
     <div class="check"><input id="sound" type="checkbox" /><label for="sound" style="margin:0">Sound</label></div>
+    <h2>AI chat</h2>
+    <div class="check"><input id="aiEnabled" type="checkbox" /><label for="aiEnabled" style="margin:0">Chat with pets (right-click a pet)</label></div>
+    <label>Provider</label>
+    <select id="aiProvider"><option value="openai">OpenAI-compatible</option><option value="anthropic">Anthropic</option></select>
+    <label>API key</label>
+    <input id="aiApiKey" type="password" autocomplete="off" spellcheck="false" />
+    <label>Model</label>
+    <input id="aiModel" type="text" spellcheck="false" />
+    <label>Base URL (optional)</label>
+    <input id="aiBaseUrl" type="text" spellcheck="false" />
+    <label>About you and your dashboards</label>
+    <textarea id="aiAbout" rows="4" placeholder="Anything the pets should know: your company, products, what your dashboards show..."></textarea>
+    <p class="note">The key is saved on this Mac in the app's local storage, not encrypted. Messages go straight from this app to the provider you chose.</p>
     <script type="module" src="/src/desktop/settings-page.ts"></script>
   </body>
 </html>

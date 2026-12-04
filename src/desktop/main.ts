@@ -15,7 +15,7 @@ import { detectStroke, releaseVelocity, PointerSample } from '@/game/input';
 import { drawFrame } from '@/game/draw';
 import { spawn, updateParticles, play } from '@/game/effects';
 import { buildMenu } from './menu';
-import { DesktopSettings, SETTINGS_EVENT, SETTINGS_PATCH_EVENT, SETTINGS_REQUEST_EVENT, loadSettings, saveSettings } from './settings';
+import { CHAT_STATE_EVENT, CHAT_TARGET_EVENT, ChatState, DesktopSettings, SETTINGS_EVENT, SETTINGS_PATCH_EVENT, SETTINGS_REQUEST_EVENT, loadSettings, saveSettings } from './settings';
 import { drawDecor } from './decor';
 import { drawDisco } from './disco';
 import { drawPlayerHighlight } from './highlight';
@@ -237,6 +237,26 @@ window.addEventListener('focus', () => (focused = true));
 
 // ---------------------------------------------------------------- menu + tray
 
+async function openChat(pet: Pet) {
+  const win = await Window.getByLabel('chat');
+  await win?.show();
+  await win?.setFocus();
+  void emit(CHAT_TARGET_EVENT, { key: pet.key, label: pet.label, species: pet.type.label });
+}
+
+// The chat window tells us when "its" pet is thinking or has answered, so the pet reacts on screen.
+listen<ChatState>(CHAT_STATE_EVENT, ({ payload }) => {
+  const pet = world.pets.find(p => p.key === payload.key);
+  if (!pet) return;
+  if (payload.state === 'thinking') {
+    emote(pet, '💭');
+    return;
+  }
+  const firstSentence = (payload.text ?? '').split(/(?<=[.!?])\s/)[0];
+  Object.assign(pet, { tooltip: firstSentence.slice(0, 80), tooltipTimer: 0, tooltipCooldown: 5 });
+  emote(pet, '💬');
+});
+
 async function openSettings() {
   const win = await Window.getByLabel('settings');
   await win?.show();
@@ -244,6 +264,7 @@ async function openSettings() {
 }
 
 const menuActions = (pet?: Pet) => ({
+  chat: pet ? { label: pet.label, enabled: settings.aiEnabled, run: () => (settings.aiEnabled ? void openChat(pet) : void openSettings()) } : undefined,
   treat: () => giveTreat(pet),
   ball: () => throwBall(pet),
   add: addPet,

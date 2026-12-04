@@ -11,6 +11,7 @@ export default defineConfig({
         desktop: './desktop.html', // Tauri desktop pets
         settings: './settings.html', // Tauri desktop settings window
         notch: './notch.html', // Tauri desktop notch decorations
+        chat: './chat.html', // Tauri desktop chat window
       },
     },
   },

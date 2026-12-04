@@ -1,5 +1,6 @@
 use std::{sync::Mutex, thread, time::Duration};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
 use tauri::{Emitter, LogicalPosition, LogicalSize, Manager};
 
 #[derive(Clone, Serialize)]
@@ -95,6 +96,77 @@ fn notch_info(state: tauri::State<NotchState>) -> Option<NotchInfo> {
     state.0.lock().ok()?.clone()
 }
 
+// ---------------------------------------------------------------- AI chat
+
+#[derive(Deserialize, Serialize, Clone)]
+struct ChatMessage {
+    role: String,
+    content: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ChatRequest {
+    provider: String,
+    base_url: String,
+    api_key: String,
+    model: String,
+    system: String,
+    messages: Vec<ChatMessage>,
+}
+
+// The request is made here, not in the page, so there are no browser CORS limits and the key
+// never sits in page code. Supports OpenAI-compatible endpoints and Anthropic.
+#[tauri::command]
+async fn ai_chat(req: ChatRequest) -> Result<String, String> {
+    if req.api_key.trim().is_empty() {
+        return Err("Add your API key in Settings first.".into());
+    }
+    let anthropic = req.provider == "anthropic";
+    let base = match req.base_url.trim() {
+        "" if anthropic => "https://api.anthropic.com",
+        "" => "https://api.openai.com/v1",
+        custom => custom,
+    }
+    .trim_end_matches('/')
+    .to_string();
+    let model = match req.model.trim() {
+        "" if anthropic => "claude-sonnet-5-5",
+        "" => "gpt-4o-mini",
+        custom => custom,
+    }
+    .to_string();
+
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(60))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let request = if anthropic {
+        client
+            .post(format!("{base}/v1/messages"))
+            .header("x-api-key", req.api_key.trim())
+            .header("anthropic-version", "2023-06-01")
+            .json(&json!({ "model": model, "max_tokens": 512, "system": req.system, "messages": req.messages }))
+    } else {
+        let mut messages = vec![json!({ "role": "system", "content": req.system })];
+        messages.extend(req.messages.iter().map(|m| json!({ "role": m.role, "content": m.content })));
+        client
+            .post(format!("{base}/chat/completions"))
+            .bearer_auth(req.api_key.trim())
+            .json(&json!({ "model": model, "messages": messages }))
+    };
+
+    let response = request.send().await.map_err(|e| format!("Couldn't reach the AI service: {e}"))?;
+    let status = response.status();
+    let body: serde_json::Value = response.json().await.map_err(|e| format!("Unexpected answer from the AI service: {e}"))?;
+    if !status.is_success() {
+        let message = body["error"]["message"].as_str().unwrap_or("the request failed");
+        return Err(format!("{status}: {message}"));
+    }
+    let text = if anthropic { body["content"][0]["text"].as_str() } else { body["choices"][0]["message"]["content"].as_str() };
+    text.map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).ok_or_else(|| "The AI answered with nothing.".into())
+}
+
 #[tauri::command]
 fn quit(app: tauri::AppHandle) {
     app.exit(0);
@@ -102,7 +174,7 @@ fn quit(app: tauri::AppHandle) {
 
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![quit, notch_info])
+        .invoke_handler(tauri::generate_handler![quit, notch_info, ai_chat])
         .setup(|app| {
             // Menu bar app: no Dock icon. Quit lives in the pet/tray menu.
             #[cfg(target_os = "macos")]

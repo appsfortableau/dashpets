@@ -30,7 +30,7 @@
         "title": "DashPets Settings",
         "url": "settings.html",
         "width": 340,
-        "height": 380,
+        "height": 720,
         "visible": false,
         "resizable": false,
         "alwaysOnTop": true,
@@ -50,6 +50,16 @@
         "shadow": false,
         "resizable": false,
         "focus": false
+      },
+      {
+        "label": "chat",
+        "title": "DashPets Chat",
+        "url": "chat.html",
+        "width": 380,
+        "height": 540,
+        "visible": false,
+        "resizable": true,
+        "alwaysOnTop": true
       }
     ],
     "security": {
