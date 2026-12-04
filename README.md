@@ -55,6 +55,16 @@ The first run compiles the Rust side and takes a few minutes. To quit, use the t
 
 Stop it before switching git branches, or the file watcher can crash on the files being rewritten.
 
+What the desktop version does (right-click a pet, or use the tray icon):
+- **Pets:** add and remove pets, switch **scenarios** (aquarium, safari, farm, winter, beach, prehistoric, Halloween, Christmas, Easter, or one that follows today's date) with matching decorations, including around the MacBook notch.
+- **Interact:** click, double-click, pet (rub the cursor over one), drag and toss, drop treats, throw a ball, or **play as a pet** with the keyboard (WASD/arrows, Shift, Space, T, B; Esc to stop).
+- **Discode mode:** 10x energy, a disco ball and light beams. Plus switchable 8-bit music and sound effects (turn sounds on in Settings).
+- **Companion:** Vizzy as a Tamagotchi with needs, growth stages and a run-away mood (never dies). Needs speed can be raised in Settings to test it.
+- **Clippy mode:** the pet comments on the app you are using (only the app's name is read) and sends gentle reminders. Off by default.
+- **AI chat:** right-click a pet and choose Chat. Add your provider, API key and model in Settings. The key is stored unencrypted on this Mac.
+
+The tips and the notch decorations currently work on macOS only.
+
 ### License
 This project is protected under the MIT License. See [LICENSE](LICENSE) for details.
 
