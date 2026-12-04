@@ -1,5 +1,5 @@
 import { Pet } from '@/types/pet';
-import { world, groundY, isNight, freeRoam, petBounds, reduceMotion, Particle } from './state';
+import { world, groundY, isNight, freeRoam, isAquarium, petBounds, reduceMotion, Particle } from './state';
 import { isEgg, bedPosition } from './pets';
 
 const HEART = ['01010', '11111', '11111', '01110', '00100']
@@ -111,6 +111,41 @@ function drawScene() {
       floor('#ffffff', '#c9d8f5')
       break
     }
+    case 'safari': {
+      sky(night ? '#1b2550' : '#ffb85c', night ? '#5a3f6e' : '#ffe7b0')
+      if (night) stars(50)
+      else { ctx.fillStyle = '#ff8c3a'; ctx.beginPath(); ctx.arc(w * 0.72, g - h * 0.05, Math.min(w, h) * 0.16, 0, Math.PI * 2); ctx.fill() }
+      ctx.fillStyle = night ? '#4a3b2e' : '#d9a85a'
+      ctx.beginPath(); ctx.ellipse(w * 0.3, g + 10, w * 0.45, h * 0.1, 0, Math.PI, 0); ctx.fill()
+      acacia(w * 0.18, g, Math.min(h * 0.4, 200))
+      acacia(w * 0.88, g, Math.min(h * 0.3, 150))
+      floor(night ? '#6b5530' : '#e2b65e', night ? '#54421f' : '#c4943e')
+      ctx.fillStyle = night ? '#54421f' : '#b88a36'
+      for (let x = 11; x < w; x += 29) { ctx.fillRect(x, g - 6, 2, 6); ctx.fillRect(x + 4, g - 4, 2, 4) }
+      break
+    }
+    case 'farm': {
+      sky(night ? '#1b2550' : '#8fd3ff', night ? '#3b4a7a' : '#e3f6ff')
+      if (night) stars(40)
+      ctx.fillStyle = night ? '#2f5a3a' : '#a7dc82'
+      ctx.beginPath(); ctx.ellipse(w * 0.7, g + 10, w * 0.5, h * 0.2, 0, Math.PI, 0); ctx.fill()
+      barn(w * 0.12, g, Math.min(h * 0.42, 210))
+      floor(night ? '#3c7a3a' : '#7cc456', night ? '#2d5c2c' : '#5ea43c')
+      fence(g)
+      break
+    }
+    case 'prehistoric': {
+      sky(night ? '#24183a' : '#ffb07a', night ? '#4a2c4a' : '#ffe2b8')
+      if (night) stars(40)
+      volcano(w * 0.75, g, Math.min(h * 0.5, 260))
+      ctx.fillStyle = night ? '#2e4a2a' : '#7aa64a'
+      ctx.beginPath(); ctx.ellipse(w * 0.25, g + 10, w * 0.4, h * 0.12, 0, Math.PI, 0); ctx.fill()
+      fern(w * 0.08, g, Math.min(h * 0.35, 170)); fern(w * 0.42, g, Math.min(h * 0.25, 120))
+      floor(night ? '#5a4632' : '#a8814e', night ? '#463624' : '#8a6538')
+      ctx.fillStyle = night ? '#463624' : '#8a6538'
+      for (let x = 20; x < w; x += 90) { ctx.beginPath(); ctx.ellipse(x, g + (h - g) / 2, 10, 4, 0, 0, Math.PI * 2); ctx.fill() }
+      break
+    }
   }
 
   drawWeatherSky()
@@ -120,6 +155,49 @@ function drawScene() {
     ctx.fillRect(0, g, w, h - g)
     ctx.fillStyle = edge
     ctx.fillRect(0, g, w, 3)
+  }
+}
+
+function acacia(x: number, base: number, height: number) {
+  const { ctx } = world
+  ctx.strokeStyle = '#5a3d24'; ctx.lineWidth = Math.max(4, height * 0.05); ctx.lineCap = 'round'
+  ctx.beginPath(); ctx.moveTo(x, base); ctx.lineTo(x, base - height * 0.55); ctx.lineTo(x - height * 0.25, base - height * 0.85); ctx.moveTo(x, base - height * 0.55); ctx.lineTo(x + height * 0.3, base - height * 0.82); ctx.stroke()
+  ctx.fillStyle = isNight() ? '#2c3a22' : '#5c7a2e'
+  ctx.beginPath(); ctx.ellipse(x, base - height * 0.88, height * 0.6, height * 0.12, 0, 0, Math.PI * 2); ctx.fill()
+}
+
+function barn(x: number, base: number, height: number) {
+  const { ctx } = world
+  const width = height * 0.9
+  ctx.fillStyle = isNight() ? '#6e2a26' : '#c8423a'; ctx.fillRect(x, base - height * 0.65, width, height * 0.65)
+  ctx.fillStyle = isNight() ? '#3d2a2a' : '#6b3a2e'
+  ctx.beginPath(); ctx.moveTo(x - 8, base - height * 0.65); ctx.lineTo(x + width / 2, base - height); ctx.lineTo(x + width + 8, base - height * 0.65); ctx.fill()
+  ctx.fillStyle = '#f4efe6'; ctx.fillRect(x + width * 0.3, base - height * 0.4, width * 0.4, height * 0.4)
+  ctx.strokeStyle = isNight() ? '#6e2a26' : '#c8423a'; ctx.lineWidth = 3
+  ctx.beginPath(); ctx.moveTo(x + width * 0.3, base - height * 0.4); ctx.lineTo(x + width * 0.7, base); ctx.moveTo(x + width * 0.7, base - height * 0.4); ctx.lineTo(x + width * 0.3, base); ctx.stroke()
+}
+
+function fence(base: number) {
+  const { ctx, canvas } = world
+  ctx.fillStyle = isNight() ? '#6a5236' : '#b98a55'
+  for (let x = 4; x < canvas.width; x += 46) ctx.fillRect(x, base - 34, 6, 34)
+  ctx.fillRect(0, base - 28, canvas.width, 5); ctx.fillRect(0, base - 15, canvas.width, 5)
+}
+
+function volcano(x: number, base: number, height: number) {
+  const { ctx } = world
+  ctx.fillStyle = isNight() ? '#3a2a30' : '#7a5a50'
+  ctx.beginPath(); ctx.moveTo(x - height, base); ctx.lineTo(x - height * 0.18, base - height); ctx.lineTo(x + height * 0.18, base - height); ctx.lineTo(x + height, base); ctx.fill()
+  ctx.fillStyle = '#ff6a2a'; ctx.fillRect(x - height * 0.18, base - height, height * 0.36, 6)
+  ctx.fillStyle = 'rgba(120,110,120,0.35)'
+  for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(x + Math.sin(world.time * 0.4 + i) * 12, base - height - 20 - i * 26 - (world.time * 8 % 26), 16 + i * 6, 0, Math.PI * 2); ctx.fill() }
+}
+
+function fern(x: number, base: number, height: number) {
+  const { ctx } = world
+  ctx.strokeStyle = isNight() ? '#2e4a2a' : '#3f7a34'; ctx.lineWidth = 4; ctx.lineCap = 'round'
+  for (const a of [-1.1, -0.6, -0.2, 0.2, 0.6, 1.1]) {
+    ctx.beginPath(); ctx.moveTo(x, base); ctx.quadraticCurveTo(x + Math.sin(a) * height * 0.5, base - height * 0.9, x + Math.sin(a) * height * 0.8, base - height * Math.cos(a) * 0.7); ctx.stroke()
   }
 }
 
@@ -235,8 +313,18 @@ function drawProps() {
   ctx.beginPath(); ctx.ellipse(bed.x, bed.y - 8, 44, 7, 0, 0, Math.PI * 2); ctx.fill()
 }
 
+const FLAKES = [[-12, -3, '#ff8a3d'], [-4, -9, '#ffd23f'], [5, -2, '#6cc04a'], [12, -8, '#e84a3c'], [0, 4, '#ff8a3d'], [-9, 6, '#6cc04a']] as const
+
 function drawTreat(x: number, y: number) {
   const { ctx } = world
+  if (isAquarium()) {
+    // A pinch of fish food flakes that sway as they sink.
+    FLAKES.forEach(([dx, dy, color], i) => {
+      ctx.fillStyle = color
+      ctx.fillRect(Math.round(x + dx + Math.sin(world.time * 3 + i) * 2), Math.round(y + dy), 6, 5)
+    })
+    return
+  }
   ctx.fillStyle = '#f5e6c8'
   ctx.fillRect(x - 8, y - 6, 16, 4)
   for (const dx of [-9, 9]) for (const dy of [-7, -3]) { ctx.beginPath(); ctx.arc(x + dx, y + dy, 2.5, 0, Math.PI * 2); ctx.fill() }

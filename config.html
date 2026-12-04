@@ -16,15 +16,15 @@
       </header>
 
       <nav class="tabs" role="tablist">
-        <button type="button" role="tab" data-tab="pets" aria-selected="true">Pets</button>
+        <button type="button" role="tab" data-tab="scene" aria-selected="true">Scene</button>
+        <button type="button" role="tab" data-tab="pets">Pets</button>
         <button type="button" role="tab" data-tab="behavior">Behavior</button>
-        <button type="button" role="tab" data-tab="scene">Scene</button>
         <button type="button" role="tab" data-tab="ball">Play</button>
         <button type="button" role="tab" data-tab="messages">Messages</button>
       </nav>
 
       <main class="panels">
-        <section class="panel" data-panel="pets">
+        <section class="panel" data-panel="pets" hidden>
           <h2>Animal per value</h2>
           <div id="speciesMapping"></div>
 
@@ -54,14 +54,6 @@
         </section>
 
         <section class="panel" data-panel="behavior" hidden>
-          <h2>Quick start</h2>
-          <div class="presets">
-            <button type="button" class="preset" data-preset="calm"><span>🏢</span><b>Calm office</b><small>Slow pets, office floor, a bed</small></button>
-            <button type="button" class="preset" data-preset="zoomies"><span>⚡</span><b>Zoomies</b><small>Full energy in a sunny meadow</small></button>
-            <button type="button" class="preset" data-preset="aquarium"><span>🐠</span><b>Aquarium</b><small>Underwater, swimming freely</small></button>
-            <button type="button" class="preset" data-preset="space"><span>🪐</span><b>Space nap</b><small>Sleepy pets on the moon</small></button>
-          </div>
-
           <h2>How they act</h2>
           <div class="card">
             <label class="row">
@@ -108,10 +100,13 @@
           </div>
         </section>
 
-        <section class="panel" data-panel="scene" hidden>
+        <section class="panel" data-panel="scene">
+          <h2>Pick a world</h2>
+          <div class="scenes" id="scenePicker" role="radiogroup" aria-label="Scene"></div>
+
           <h2>Background</h2>
           <div class="card">
-            <label class="row">
+            <label class="row" hidden>
               <span class="text"><b>Theme</b><small>The world your pets live in.</small></span>
               <select id="theme">
                 <option value="plain">Plain colour</option>
@@ -121,6 +116,9 @@
                 <option value="space">Space</option>
                 <option value="aquarium">Aquarium</option>
                 <option value="winter">Winter wonderland</option>
+                <option value="safari">Safari</option>
+                <option value="farm">Farm</option>
+                <option value="prehistoric">Prehistoric</option>
               </select>
             </label>
             <label class="row">
