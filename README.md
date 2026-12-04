@@ -44,6 +44,17 @@ This will:
 
 The output will be stored in the `dist/` directory.
 
+### Running the Desktop Version
+The desktop version is a windowless [Tauri](https://tauri.app) app: the pets walk around on your screen, and you can right-click one for a menu (add pets, scenarios, follow cursor, settings, quit).
+
+It needs [Rust](https://rustup.rs) 1.92 or newer on top of the prerequisites above (`rustup update stable` if yours is older). Then:
+```bash
+yarn dev:desktop
+```
+The first run compiles the Rust side and takes a few minutes. To quit, use the tray (menu bar) icon or right-click a pet and choose **Quit DashPets**. The app has no Dock icon, so Cmd+Q won't work.
+
+Stop it before switching git branches, or the file watcher can crash on the files being rewritten.
+
 ### License
 This project is protected under the MIT License. See [LICENSE](LICENSE) for details.
 
