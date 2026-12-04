@@ -32,6 +32,8 @@ export const world = {
   transparent: false,
   // Desktop game mode: the pet with this key is steered with the keyboard.
   playerKey: null as string | null,
+  // Desktop pets draw their scene props through this, behind the pets.
+  backdrop: null as (() => void) | null,
   controls: { left: false, right: false, up: false, down: false, run: false },
 }
 

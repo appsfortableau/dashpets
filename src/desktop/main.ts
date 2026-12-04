@@ -3,7 +3,7 @@
 import '../styles/app.css';
 import '@/utils/primitives';
 import { invoke } from '@tauri-apps/api/core';
-import { listen } from '@tauri-apps/api/event';
+import { emit, listen } from '@tauri-apps/api/event';
 import { defaultWindowIcon } from '@tauri-apps/api/app';
 import { TrayIcon } from '@tauri-apps/api/tray';
 import { Window, getCurrentWindow } from '@tauri-apps/api/window';
@@ -14,7 +14,8 @@ import { updatePets, goIdle, emote, doTrick, takeControl, releaseControl } from 
 import { drawFrame } from '@/game/draw';
 import { spawn, updateParticles, play } from '@/game/effects';
 import { buildMenu } from './menu';
-import { SETTINGS_EVENT, loadSettings, saveSettings } from './settings';
+import { DesktopSettings, SETTINGS_EVENT, SETTINGS_PATCH_EVENT, SETTINGS_REQUEST_EVENT, loadSettings, saveSettings } from './settings';
+import { drawDecor } from './decor';
 import { drawDisco } from './disco';
 import { drawPlayerHighlight } from './highlight';
 import { resolveTypeKey, scenarios } from './scenarios';
@@ -24,6 +25,7 @@ const canvas = document.getElementById('gameCanvas') as HTMLCanvasElement;
 world.canvas = canvas;
 world.ctx = canvas.getContext('2d')!;
 world.transparent = true;
+world.backdrop = () => { if (settings.decor) drawDecor(); };
 world.settings.sceneSettings.theme = 'plain';
 
 function resize() {
@@ -73,7 +75,7 @@ function sizePet(pet: Pet) {
 }
 
 function saveRoster() {
-  saveSettings({ ...loadSettings(), roster: world.pets.map(p => p.typeKey) });
+  updateSettings({ roster: world.pets.map(p => p.typeKey) });
 }
 
 function addPet(family: string) {
@@ -94,7 +96,7 @@ function applyScenario(id: string) {
   world.settings.sceneSettings.theme = scenario.theme;
   world.pets = typeKeys.map(createPet);
   for (const pet of world.pets) spawn('dust', pet.position.x, pet.position.y - pet.dimensions.y / 2, 8);
-  saveSettings({ ...loadSettings(), roster: typeKeys, scene: scenario.theme });
+  updateSettings({ roster: typeKeys, scene: scenario.theme });
 }
 
 function removePet(pet: Pet) {
@@ -111,8 +113,17 @@ const MONSTER_ENERGY = 10;
 let monsterShown = false;
 
 let settings = loadSettings();
+
+// The one way to change settings: merge, save, apply, and tell the other windows and the tray.
+function updateSettings(patch: Partial<DesktopSettings>) {
+  settings = { ...settings, ...patch };
+  saveSettings(settings);
+  applySettings();
+  void emit(SETTINGS_EVENT, settings);
+  void refreshTray();
+}
+
 function applySettings() {
-  settings = loadSettings();
   world.settings.behaviorSettings.energy = settings.energy * (settings.monster ? MONSTER_ENERGY : 1);
   world.settings.behaviorSettings.enableSound = settings.sound;
   world.settings.displaySettings.enableTooltips = settings.tooltips;
@@ -127,7 +138,8 @@ function applySettings() {
   if (settings.music) startMusic(); else stopMusic();
 }
 applySettings();
-listen(SETTINGS_EVENT, () => { applySettings(); void refreshTray(); });
+listen<Partial<DesktopSettings>>(SETTINGS_PATCH_EVENT, e => updateSettings(e.payload));
+listen(SETTINGS_REQUEST_EVENT, () => void emit(SETTINGS_EVENT, settings));
 world.settings.sceneSettings.theme = settings.scene;
 world.pets = settings.roster.map(createPet);
 
@@ -238,20 +250,16 @@ const menuActions = (pet?: Pet) => ({
   music: settings.music,
   track: settings.track,
   setTrack: (track: string) => {
-    saveSettings({ ...loadSettings(), track, music: true });
-    applySettings();
-    void refreshTray();
+    updateSettings({ track, music: true });
   },
   toggleMusic: () => {
-    saveSettings({ ...loadSettings(), music: !settings.music });
-    applySettings();
-    void refreshTray();
+    updateSettings({ music: !settings.music });
   },
+  decor: settings.decor,
+  toggleDecor: () => updateSettings({ decor: !settings.decor }),
   monster: settings.monster,
   toggleMonster: () => {
-    saveSettings({ ...loadSettings(), monster: !settings.monster });
-    applySettings();
-    void refreshTray();
+    updateSettings({ monster: !settings.monster });
   },
   playing: player !== null,
   play: pet && pet !== player ? { label: pet.label, run: () => startPlay(pet) } : undefined,

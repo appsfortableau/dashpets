@@ -7,7 +7,8 @@ const HEART = ['01010', '11111', '11111', '01110', '00100']
 export function drawFrame() {
   const { ctx, canvas } = world
   ctx.clearRect(0, 0, canvas.width, canvas.height)
-  if (!world.transparent) drawScene()
+  if (world.transparent) world.backdrop?.()
+  else drawScene()
   if (!world.transparent && world.settings.sceneSettings.showProps) drawProps()
   world.treats.forEach(t => drawTreat(t.x, t.y))
 
