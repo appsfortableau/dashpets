@@ -32,6 +32,8 @@ export const world = {
 
 export const BALL = { damping: 0.8, gravity: 1800, friction: 0.7 } as const
 
+export const isAquarium = () => world.settings.sceneSettings.theme === 'aquarium'
+
 export function freeRoam(): boolean {
   return world.settings.displaySettings.enableYAxis || world.settings.sceneSettings.theme === 'aquarium'
 }

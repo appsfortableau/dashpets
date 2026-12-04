@@ -13,6 +13,9 @@ export type PetType = {
   aspectRatio: Vec2,
   sprites: Sprites,
   personality: Personality,
+  // Scene animals only appear in these scenes. floor: stays on the ground even where others swim; canFly: moves freely in the air or water.
+  themes?: import('@/settings').Theme[],
+  floor?: boolean,
 }
 
 export type Vec2 = {

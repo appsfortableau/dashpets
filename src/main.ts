@@ -135,7 +135,7 @@ tableau.extensions.initializeAsync({ configure: openConfig }).then(() => {
         ? Math.abs(key.hashCode() % 1000) / 1000
         : sizeMeasure && value !== null && maxSize > minSize ? unlerp(minSize, maxSize, value) : 0.5;
       const group = speciesField ? point[speciesField]?.formattedValue ?? '' : '';
-      const typeKey = eggCompletion < 1 ? 'egg' : resolvePetType(key, group, settings.petAssignment.assignments[group]);
+      const typeKey = eggCompletion < 1 ? 'egg' : resolvePetType(key, group, settings.petAssignment.assignments[group], settings.sceneSettings.theme);
 
       const pet = existing.get(key) ?? newPet(key, typeKey);
       const wasEgg = pet.eggCompletion < 1;
