@@ -39,9 +39,11 @@ class BehaviorSettings {
   public laserMode: boolean = false;
   public enableSound: boolean = false;
   public reduceMotion: boolean = false;
+  // Opt-in: share anonymous play counts and show the worldwide badge.
+  public enableCommunity: boolean = false;
 }
 
-export type Theme = 'plain' | 'grass' | 'office' | 'beach' | 'space' | 'aquarium' | 'winter';
+export type Theme = 'plain' | 'grass' | 'office' | 'beach' | 'space' | 'aquarium' | 'winter' | 'safari' | 'farm' | 'prehistoric';
 export type Weather = 'none' | 'auto' | 'sun' | 'rain' | 'snow';
 
 class SceneSettings {

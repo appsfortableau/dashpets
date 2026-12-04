@@ -3,19 +3,12 @@ import '@/utils/primitives';
 import '@/utils/tableau.extensions.1.latest.min.js';
 import '@/utils/tableau/mock';
 import { getStoredTableauSettings, storeSettingsInTableau } from '@/utils/tableau/settings.js';
-import { PetsSettings } from './settings';
+import { PetsSettings, Theme } from './settings';
 import { fallbackNoInTableau } from './utils/shared';
 import { debounce } from './utils/debounce';
-import { FAMILY_PREFIX, families, petTypes, resolvePetType } from './petTypes';
+import { FAMILY_PREFIX, families, petTypes, resolvePetType, sceneAnimals } from './petTypes';
 
 type Payload = { speciesField: string, speciesMembers: string[] } | null
-
-const PRESETS: Record<string, Record<string, string | boolean>> = {
-    calm: { theme: 'office', energy: '0.5', weather: 'none', showProps: true, enableGreetings: true, laserMode: false },
-    zoomies: { theme: 'grass', energy: '2', weather: 'sun', enableBall: true, enableGreetings: true, enableMood: true },
-    aquarium: { theme: 'aquarium', energy: '1', weather: 'none', showProps: false },
-    space: { theme: 'space', energy: '0.5', weather: 'none', showProps: true, dayNight: true },
-};
 
 document.addEventListener('DOMContentLoaded', () => {
     tableau.extensions.initializeDialogAsync().then((rawPayload) => {
@@ -25,12 +18,15 @@ document.addEventListener('DOMContentLoaded', () => {
         const original = getStoredTableauSettings();
         setAllSettings(original);
         setupTabs();
+        setupScenePicker();
+        const aquariumRoam = setupAquariumRoam();
         const mapping = setupSpeciesMapping(payload, original.petAssignment.assignments);
 
         const collect = () => {
             // Start from what is stored now so values the main window wrote (egg start values) survive.
             const settings = getStoredTableauSettings();
             readAllSettings(settings);
+            settings.displaySettings.enableYAxis = aquariumRoam.ownValue();
             settings.petAssignment.assignments = mapping.read(original.petAssignment.assignments);
             return settings;
         };
@@ -39,15 +35,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const applyLive = debounce(() => storeSettingsInTableau(collect()), 300);
         document.querySelector('.settings')!.addEventListener('input', applyLive);
         document.querySelector('.settings')!.addEventListener('change', applyLive);
-
-        document.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach(button => button.addEventListener('click', () => {
-            Object.entries(PRESETS[button.dataset.preset!]).forEach(([id, value]) => {
-                const el = document.getElementById(id) as HTMLInputElement | HTMLSelectElement;
-                if (el instanceof HTMLInputElement && el.type === 'checkbox') el.checked = value as boolean;
-                else el.value = String(value);
-            });
-            applyLive();
-        }));
 
         document.getElementById('saveButton')!.addEventListener('click', () => {
             storeSettingsInTableau(collect()).then(() => tableau.extensions.ui.closeDialog('Settings Saved'));
@@ -68,6 +55,52 @@ function setupTabs() {
             panel.hidden = panel.dataset.panel !== tab.dataset.tab;
         });
     }));
+}
+
+// Scene cards: the theme select stays the source of truth (hidden), the cards just set it.
+function setupScenePicker() {
+    const theme = document.getElementById('theme') as HTMLSelectElement;
+    const picker = document.getElementById('scenePicker')!;
+    const cards = [...theme.options].map(option => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `scene scene-${option.value}`;
+        card.setAttribute('role', 'radio');
+        const animals = sceneAnimals(option.value as Theme).map(family => {
+            const type = petTypes[families[family].variants[0]];
+            return `<img alt="" src="assets/${type.asset}/${type.sprites.walk[0]}" />`;
+        }).join('');
+        card.innerHTML = `<span class="scene-animals">${animals}</span><b>${option.text}</b>`;
+        card.addEventListener('click', () => {
+            theme.value = option.value;
+            theme.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        picker.append(card);
+        return { card, value: option.value };
+    });
+    const sync = () => cards.forEach(({ card, value }) => card.setAttribute('aria-checked', String(value === theme.value)));
+    theme.addEventListener('change', sync);
+    sync();
+}
+
+// The aquarium always roams the whole tank (crabs still keep to the sand), so the toggle shows on and locked there.
+// The user's own choice is kept and comes back when they pick another background.
+function setupAquariumRoam() {
+    const theme = document.getElementById('theme') as HTMLSelectElement;
+    const roam = document.getElementById('enableYAxis') as HTMLInputElement;
+    const hint = roam.closest('label')!.querySelector('small')!;
+    const defaultHint = hint.textContent;
+    let own = roam.checked;
+    const sync = () => {
+        const aquarium = theme.value === 'aquarium';
+        if (!roam.disabled) own = roam.checked;
+        roam.checked = aquarium || own;
+        roam.disabled = aquarium;
+        hint.textContent = aquarium ? 'Always on in the aquarium: fish swim everywhere, crabs stay on the sand.' : defaultHint;
+    };
+    theme.addEventListener('change', sync);
+    sync();
+    return { sync, ownValue: () => (roam.disabled ? own : roam.checked) };
 }
 
 function setupSpeciesMapping(payload: Payload, assignments: Record<string, string>) {
@@ -103,7 +136,8 @@ function setupSpeciesMapping(payload: Payload, assignments: Record<string, strin
     setInterval(() => {
         frame++;
         rows.forEach(({ member, select, img }) => {
-            const type = petTypes[resolvePetType(member, member, select.value || undefined)];
+            const theme = (document.getElementById('theme') as HTMLSelectElement).value as Theme;
+            const type = petTypes[resolvePetType(member, member, select.value || undefined, theme)];
             const frames = type.sprites.walk;
             img.src = `assets/${type.asset}/${frames[frame % frames.length]}`;
         });

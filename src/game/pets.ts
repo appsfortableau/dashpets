@@ -1,7 +1,8 @@
 import defaultMessages from '@/petMessages.json' with { type: 'json' };
 import { Pet, PetState, Vec2 } from '@/types/pet';
 import { removeAgg } from '@/utils/tableau/fieldName';
-import { BALL, world, freeRoam, groundY, isNight, dist, rand, reduceMotion } from './state';
+import { count } from '@/community'
+import { BALL, world, freeRoam, isAquarium, groundY, isNight, dist, rand, reduceMotion } from './state';
 import { spawn, play } from './effects';
 
 const FRAME_DELAY: Record<PetState, number> = { walk: 0.18, run: 0.1, sit: 0.3, sleep: 0.45 }
@@ -63,6 +64,7 @@ function pickBehaviour(pet: Pet) {
 }
 
 export function petPetted(pet: Pet) {
+  count('pet')
   spawn('heart', pet.position.x, pet.position.y - pet.dimensions.y, 6)
   emote(pet, '❤️')
   play('love')
@@ -70,6 +72,7 @@ export function petPetted(pet: Pet) {
 }
 
 export function doTrick(pet: Pet) {
+  count('trick')
   if (isEgg(pet)) {
     pet.trick = { kind: 'spin', t: 0 }
     return
@@ -100,7 +103,8 @@ function groupCentroids(): Map<string, Vec2> {
 
 function updatePet(pet: Pet, dt: number, centroids: Map<string, Vec2>) {
   const { width, height } = world.canvas
-  const roam = freeRoam()
+  // Fish and birds move freely; crabs and snails keep to the floor.
+  const roam = (freeRoam() || pet.type.canFly) && !pet.type.floor
   const behaviour = world.settings.behaviorSettings
 
   pet.squash = Math.max(0, pet.squash - dt * 4)
@@ -241,6 +245,8 @@ function updatePet(pet: Pet, dt: number, centroids: Map<string, Vec2>) {
     pet.position.x = Math.min(Math.max(pet.position.x, pet.dimensions.x / 2), width - pet.dimensions.x / 2)
   }
   pet.position.y = roam ? Math.min(Math.max(pet.position.y, pet.dimensions.y), height) : groundY()
+  // Birds and pterodactyls in a walking scene take off and keep to the sky.
+  if (pet.type.canFly && !freeRoam() && pet.position.y > height * 0.6) pet.position.y -= 60 * dt
 
   if (pet.carryingBall && world.ball) world.ball.position = mouth(pet)
 }
@@ -382,6 +388,7 @@ function nearest<T extends Vec2>(pet: Pet, list: T[]): T | undefined {
 // ---------------------------------------------------------------- ball & treats
 
 export function onBallThrown() {
+  count('ball')
   world.pets.forEach(p => { if (p.intent === 'chase' || p.intent === 'fetch') goIdle(p, 'sit', 1) })
   world.pets.forEach(p => (p.carryingBall = false))
   const ball = world.ball!
@@ -435,7 +442,9 @@ export function updateBall(dt: number) {
 }
 
 export function dropTreat(at: Vec2) {
-  world.treats.push({ x: at.x, y: at.y, vy: 0, landed: freeRoam() })
+  count('treat')
+  // Fish food sinks slowly through the water; elsewhere a bone drops (or stays put when roaming).
+  world.treats.push({ x: at.x, y: at.y, vy: 0, landed: freeRoam() && !isAquarium() })
   const eaters = world.pets
     .filter(p => canAct(p) && p.intent !== 'chase' && p.intent !== 'fetch')
     .sort((a, b) => dist(a.position, at) - dist(b.position, at))
@@ -451,6 +460,11 @@ export function dropTreat(at: Vec2) {
 export function updateTreats(dt: number) {
   for (const t of world.treats) {
     if (t.landed) continue
+    if (isAquarium()) {
+      t.y += 35 * dt
+      if (t.y >= groundY() + 6) t.landed = true
+      continue
+    }
     t.vy += BALL.gravity * dt
     t.y += t.vy * dt
     if (t.y >= groundY()) {

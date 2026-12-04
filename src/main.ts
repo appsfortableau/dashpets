@@ -11,6 +11,7 @@ import { Egg, petTypes, resolvePetType } from '@/petTypes';
 import { clamp, isNumber } from '@/utils/primitives';
 import { fallbackNoInTableau } from './utils/shared';
 import { world, freeRoam, groundY, hitTest, dist, rand } from './game/state';
+import { count, syncCommunity } from './community';
 import { updatePets, updateBall, updateTreats, onBallThrown, dropTreat, doTrick, petPetted, setState, goIdle, emote, isEgg } from './game/pets';
 import { drawFrame, spawnWeather } from './game/draw';
 import { spawn, updateParticles, play } from './game/effects';
@@ -50,7 +51,6 @@ tableau.extensions.initializeAsync({ configure: openConfig }).then(() => {
 
   // ---------------------------------------------------------------- Tableau → pets
 
-  let ignoreUpdate = false;
   let speciesField = '';
   let speciesMembers: string[] = [];
   setConfigPayload(() => JSON.stringify({ speciesField, speciesMembers }));
@@ -64,11 +64,6 @@ tableau.extensions.initializeAsync({ configure: openConfig }).then(() => {
   });
 
   async function _updateDataAndRender() {
-    if (ignoreUpdate) {
-      ignoreUpdate = false;
-      return;
-    }
-
     const settings = getStoredTableauSettings();
     world.settings = settings;
 
@@ -99,8 +94,10 @@ tableau.extensions.initializeAsync({ configure: openConfig }).then(() => {
     speciesMembers = [...new Set(points.map(p => speciesField ? p[speciesField]?.formattedValue ?? '' : ''))].filter(Boolean).sort();
 
     // In authoring the current values become the starting point for the egg progress.
+    // Merge, never replace: a filter hides pets, and dropping their start values would
+    // save on every filter change, and that save refreshes the sheet again (reload loop).
     if (isAuthoring) {
-      const startValues: Record<string, number> = {};
+      const startValues: Record<string, number> = { ...settings.dataPointStore.measureStartValue };
       points.forEach(p => {
         const v = numberOf(p, sizeMeasure);
         if (v) startValues[nameOf(p)] = v;
@@ -138,7 +135,7 @@ tableau.extensions.initializeAsync({ configure: openConfig }).then(() => {
         ? Math.abs(key.hashCode() % 1000) / 1000
         : sizeMeasure && value !== null && maxSize > minSize ? unlerp(minSize, maxSize, value) : 0.5;
       const group = speciesField ? point[speciesField]?.formattedValue ?? '' : '';
-      const typeKey = eggCompletion < 1 ? 'egg' : resolvePetType(key, group, settings.petAssignment.assignments[group]);
+      const typeKey = eggCompletion < 1 ? 'egg' : resolvePetType(key, group, settings.petAssignment.assignments[group], settings.sceneSettings.theme);
 
       const pet = existing.get(key) ?? newPet(key, typeKey);
       const wasEgg = pet.eggCompletion < 1;
@@ -179,6 +176,7 @@ tableau.extensions.initializeAsync({ configure: openConfig }).then(() => {
       nextPets.push(pet);
     }
     world.pets = nextPets;
+    syncCommunity();
   }
 
   // Only write the egg start values, on top of whatever is stored by then:
@@ -186,7 +184,6 @@ tableau.extensions.initializeAsync({ configure: openConfig }).then(() => {
   const storeDebounceIgnore = debounce((settings: { dataPointStore: { measureStartValue: Record<string, number> } }) => {
     const latest = getStoredTableauSettings();
     latest.dataPointStore.measureStartValue = settings.dataPointStore.measureStartValue;
-    ignoreUpdate = true;
     storeSettingsInTableau(latest);
   }, 1000);
 
@@ -239,6 +236,7 @@ tableau.extensions.initializeAsync({ configure: openConfig }).then(() => {
   function hatch(pet: Pet) {
     spawn('confetti', pet.position.x, pet.position.y - pet.dimensions.y, 30);
     play('hatch');
+    count('hatch');
     emote(pet, '🐣');
     pet.squash = 1;
     goIdle(pet, 'sit', 2.5);
