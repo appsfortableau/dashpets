@@ -10,7 +10,7 @@ import { DesktopSettings, SETTINGS_EVENT, SETTINGS_REQUEST_EVENT } from './setti
 type Notch = { side: number, width: number, height: number, hang: number };
 
 const U = 5; // one sprite pixel
-const SCENES: Theme[] = ['safari', 'beach', 'aquarium', 'winter'];
+const SCENES: Theme[] = ['safari', 'beach', 'aquarium', 'winter', 'halloween', 'christmas', 'easter'];
 
 const win = getCurrentWindow();
 const canvas = document.getElementById('notchCanvas') as HTMLCanvasElement;
@@ -87,6 +87,40 @@ function draw({ side, width, height, hang }: Notch, time: number) {
       }
       break;
     }
+    case 'halloween':
+      for (const [x, phase] of [[x0 - 40, 0], [x1 + 40, 2]] as const) { // spiders hang from the menu bar
+        const length = height + 25 + Math.sin(time * 1.3 + phase) * 8;
+        ctx.strokeStyle = 'rgba(110,110,135,0.9)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, length);
+        ctx.stroke();
+        ctx.fillStyle = '#1b1f2e';
+        ctx.fillRect(Math.round(x - U), Math.round(length), U * 2, U * 1.5);
+        ctx.fillRect(Math.round(x - U * 2), Math.round(length + 2), U * 4, 2);
+      }
+      sprite('pumpkinProp', x0 - 70, height + 4 * U);
+      sprite('grave', x1 + 70, height + 3 * U);
+      break;
+    case 'christmas': {
+      const colors = ['#ff4d4d', '#ffd400', '#4dd2ff', '#7cdb3c', '#ff7eb6'];
+      for (let i = 0; i < 16; i++) { // bulbs along the bottom of the menu bar either side of the notch
+        const x = i < 8 ? x0 - 12 - i * 16 : x1 + 12 + (i - 8) * 16;
+        const on = (Math.floor(time * 1.5) + i) % 3 !== 0;
+        ctx.fillStyle = on ? colors[i % colors.length] : 'rgba(60,60,70,0.7)';
+        ctx.fillRect(Math.round(x), Math.round(height - 4 + Math.sin(i * 1.7) * 2), U, U * 1.4);
+      }
+      sprite('presentR', x0 - 30, height + 4 * U);
+      sprite('presentB', x1 + 30, height + 4 * U);
+      break;
+    }
+    case 'easter':
+      sprite('eggA', x0 - 25, height + 4 * U);
+      sprite('tulip', x0 - 60, height + 5 * U);
+      sprite('eggB', x1 + 25, height + 4 * U);
+      sprite('tulip', x1 + 60, height + 5 * U);
+      break;
     case 'winter':
       // Outlined so the white shows on a light menu bar too.
       ctx.fillStyle = '#7f9fcf';

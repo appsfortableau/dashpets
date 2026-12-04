@@ -23,6 +23,8 @@ import { CHAT_STATE_EVENT, CHAT_TARGET_EVENT, ChatState, DesktopSettings, SETTIN
 import { drawDecor } from './decor';
 import { drawDisco } from './disco';
 import { drawPlayerHighlight } from './highlight';
+import './seasonal'; // registers the seasonal pets before anything reads the pet types
+import { seasonFor } from './seasonal';
 import { resolveTypeKey, scenarios } from './scenarios';
 import { resumeMusic, setMusicTempo, setMusicTrack, setMusicVolume, startMusic, stopMusic } from './music';
 
@@ -99,7 +101,8 @@ function addPet(family: string) {
   saveRoster();
 }
 
-function applyScenario(id: string) {
+function applyScenario(requested: string) {
+  const id = requested === 'seasonal' ? seasonFor() ?? 'classic' : requested; // by today's date
   const scenario = scenarios.find(s => s.id === id);
   if (!scenario) return;
   const typeKeys = scenario.pets(world.pets.filter(p => p !== companionPet).map(p => p.typeKey)).map(resolveTypeKey);

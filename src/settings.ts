@@ -43,7 +43,7 @@ class BehaviorSettings {
   public enableCommunity: boolean = false;
 }
 
-export type Theme = 'plain' | 'grass' | 'office' | 'beach' | 'space' | 'aquarium' | 'winter' | 'safari' | 'farm' | 'prehistoric';
+export type Theme = 'plain' | 'grass' | 'office' | 'beach' | 'space' | 'aquarium' | 'winter' | 'safari' | 'farm' | 'prehistoric' | 'halloween' | 'christmas' | 'easter';
 export type Weather = 'none' | 'auto' | 'sun' | 'rain' | 'snow';
 
 class SceneSettings {

@@ -24,6 +24,9 @@ export const scenarios: Scenario[] = [
   fixed('winter', 'Winter', [...times('penguin', 2), 'seal', 'arctic_fox', 'polar_bear']),
   fixed('beach', 'Beach', ['crab', 'crab', 'turtle', ...times('seagull', 2), 'flamingo']),
   fixed('prehistoric', 'Prehistoric', ['vizzy', 'triceratops', 'stegosaurus', 'brontosaurus', 'pterodactyl']),
+  fixed('halloween', 'Halloween', ['ghost', 'ghost', 'bat', 'bat', 'pumpkin', 'pumpkin', 'dog_black']),
+  fixed('christmas', 'Christmas', ['reindeer', 'reindeer', 'snowman', 'snowman', 'penguin']),
+  fixed('easter', 'Easter', ['bunny', 'bunny', 'chick', 'chick', 'chick', 'sheep']),
 ];
 
 // A family key becomes a random colour variant; anything else is already a pet type key.

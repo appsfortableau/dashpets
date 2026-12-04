@@ -76,6 +76,7 @@ export async function buildMenu(a: MenuActions): Promise<Menu> {
     text: 'Scenarios',
     items: [
       ...await Promise.all(scenarios.map(s => MenuItem.new({ text: s.label, action: () => a.scenario(s.id) }))),
+      await MenuItem.new({ text: '📅 Seasonal (by today\'s date)', action: () => a.scenario('seasonal') }),
       await separator(),
       await CheckMenuItem.new({ text: 'Background decorations', checked: a.decor, action: a.toggleDecor }),
     ],
