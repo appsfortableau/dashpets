@@ -1,7 +1,7 @@
 import { world, reduceMotion } from '@/game/state';
 import { currentBeat } from './music';
 
-// Monster infuse mode: a pixel-art disco ball with light beams, coloured pulses on the beat and
+// Discode mode: a pixel-art disco ball with light beams, coloured pulses on the beat and
 // twinkling sparkles. The window is your real desktop, so everything stays translucent and the pulse
 // lands on every second beat (under 3 flashes a second, the photosensitivity guideline).
 const BEAMS = 6;

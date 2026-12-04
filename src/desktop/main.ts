@@ -108,7 +108,7 @@ function removePet(pet: Pet) {
 
 // ---------------------------------------------------------------- settings
 
-// Monster infuse mode: energy x10. A checkbox in the settings window and in the menu.
+// Discode mode (the `monster` setting): energy x10 plus the disco. A checkbox in the settings window and in the menu.
 const MONSTER_ENERGY = 10;
 let monsterShown = false;
 
@@ -134,7 +134,7 @@ function applySettings() {
 
   setMusicTrack(settings.track);
   setMusicVolume(settings.musicVolume);
-  setMusicTempo(settings.monster ? 1.5 : 1); // monster infuse mode speeds the music up too
+  setMusicTempo(settings.monster ? 1.5 : 1); // Discode mode speeds the music up too
   if (settings.music) startMusic(); else stopMusic();
 }
 applySettings();
