@@ -43,7 +43,11 @@ export async function buildMenu(a: MenuActions): Promise<Menu> {
 
   const scenarioMenu = await Submenu.new({
     text: 'Scenarios',
-    items: await Promise.all(scenarios.map(s => MenuItem.new({ text: s.label, action: () => a.scenario(s.id) }))),
+    items: [
+      ...await Promise.all(scenarios.map(s => MenuItem.new({ text: s.label, action: () => a.scenario(s.id) }))),
+      await separator(),
+      await CheckMenuItem.new({ text: 'Background decorations', checked: a.decor, action: a.toggleDecor }),
+    ],
   });
 
   const musicMenu = await Submenu.new({
